@@ -100,6 +100,18 @@ The Incident Detail page shows verification decisions, available comparison evid
 
 **Quarantined messages** lists rejected deliveries with protocol, source, message ID, reason and UTC time. Investigators, administrators and security analysts can inspect and annotate records. Auditors have read-only access. The review page only displays stored metadata and available synthetic fixture comparisons. Recovery requires a new authenticated delivery through the receiver; the original quarantine record remains. The overview and monitor show the last verified value and its age when a newer delivery is rejected. An identifiable but unauthenticated device claim is explicitly labelled.
 
+## Automated experiments and evidence reports
+
+Administrators and lab operators can open **Automated test scenarios**, select a monitor, one or both protocols, 1–10 iterations per scenario and a fixed seed, then run the suite. Each pair of protocols uses the same seeded six-vital fixtures. The runner uses dedicated ephemeral IPv4 loopback listeners and the same Flask HTTP and MLLP receivers as the regular lab. The application needs permission to bind local sockets. The HTTP request stays open while the selected suite runs.
+
+Each completed scenario, attempt, verifier decision and transport result is stored. An unconfirmed transport response interrupts the run and preserves recorded results. A controlled drop is recorded without opening a connection. The delay scenario uses a receiver-only clock offset of 121 seconds, so it exercises the actual freshness check without waiting 121 seconds on the wire. Ordered replay and reordering cases each contain one expected legitimate receipt and one expected replay or out-of-order receipt. The experiment stores accepted observations and rejected security events in the existing lab tables.
+
+Detection rate is detected modifications divided by altered deliveries with a recorded receiver decision. The altered group includes value and metadata changes, malformed data and missing or invalid authentication. A missed modification is an altered delivery that the receiver verified. False rejection rate is rejected legitimate deliveries divided by legitimate deliveries with a recorded decision. Transport failures and controlled drops are reported separately. A dash means the metric has no qualifying denominator or measurement. Receiver latency measures processing before commit; end-to-end latency is the measured socket round trip through the receiver and back to the sender. These are measurements of this local test host.
+
+**Results and analytics** shows protocol comparisons, recent transmissions, security events by day, case progress and verification performance. **PDF and CSV reports** exports experiments, transmissions, security incidents, investigations, user access, verification results and audit events according to the existing role permissions. An experiment's own page exports only that run. CSV includes row-level evidence and timings, and PDF includes research context, summaries and stored evidence.
+
+**Audit continuity** verifies the SHA-256 chain of application audit records. Each entry hashes its position, previous digest, actor ID, action, UTC occurrence time and structured details. The migration chains the existing records in ID order. The audit record and local head are written in the same database transaction. Continuity against a local head is tamper-evident under ordinary access. A privileged writer could rewrite both the records and head. The chain covers application audit records; separately stored monitor history is included in access exports.
+
 ## Docker Compose
 
 The lab uses a dedicated Docker bridge and publishes HTTP (8000) and MLLP (2575) on host loopback. The database lives in the `lab-data` volume. After filling in `.env`:
@@ -113,7 +125,7 @@ Compose starts both receivers and the monitor worker. Use the local browser and 
 
 ## Verification and project layout
 
-All 53 tests passed, including session authorisation, duplicate commands, quarantine isolation, and the earlier protocol and investigation workflows. A local HTTP smoke test verified a live monitor lease, deduplicated send, retained verified reading and audited quarantine annotation. Phase 3 socket tests still exercise real TCP and HTTP on ephemeral loopback ports. The suite needs loopback socket permission.
+All 57 tests passed. The experiment test ran every scenario twice over real loopback HL7 and FHIR, verified stored decisions and timing measurements, and checked report downloads. Tests also distinguish a transport failure from a rejection and detect an audit entry edit and tail deletion. All seven PDF report layouts were rendered and inspected using stored lab evidence. The suite needs loopback socket permission.
 
 ```sh
 python -m pytest -q

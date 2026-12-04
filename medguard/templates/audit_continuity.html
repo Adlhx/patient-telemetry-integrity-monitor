@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block title %}Audit continuity{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Audit continuity</h1><a class="quiet action" href="{{ url_for('views.audit') }}">Audit log</a></div>
+<dl class="monitor-meta"><div><dt>Result</dt><dd>{{ 'Verified' if result.valid else 'Continuity check failed' }}</dd></div>
+<div><dt>Entries checked</dt><dd>{{ result.checked }}</dd></div>
+{% if result.first_error %}<div><dt>First discrepancy</dt><dd>{{ result.first_error }}</dd></div>{% endif %}</dl>
+<p class="evidence-hash">Recorded head <code>{{ result.head }}</code></p>
+<p class="muted">Verification compares the stored hash chain with its local head. A writer with access to the database can rewrite the entries and the head.</p>
+{% endblock %}

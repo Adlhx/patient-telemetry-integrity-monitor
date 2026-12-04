@@ -21,12 +21,12 @@ from .transmission import FRESHNESS_SECONDS, Exchange, OUTCOMES, record
 tamper = Blueprint("tamper", __name__)
 
 
-def prepare(device, protocol, scenario):
+def prepare(device, protocol, scenario, *, seed=None, sample_index=0):
     now, sequence = int(time()), time_ns()
     signals, trusted = [], []
     for index in range(2 if scenario == "reorder" else 1):
         identifier = str(uuid4())
-        readings = synthetic_values(device.seed, index)
+        readings = synthetic_values(device.seed if seed is None else seed, sample_index + index)
         if protocol == "FHIR":
             headers, resource = panel_request(current_app.config["HMAC_KEY"], device.code, device.patient_code,
                                               readings, now, sequence + index, identifier)
@@ -92,25 +92,30 @@ def view_signal(protocol, signal, original):
     return preview
 
 
+def fixture_result(protocol, signal, signed, original):
+    transmitted = view_signal(protocol, signal, signed)
+    changes = [
+        key for key, value in original["values"].items()
+        if key in transmitted.get("values", {}) and value != transmitted["values"][key]
+    ]
+    for key in ("device", "patient", "timestamp", "sequence", "message_id"):
+        if key in transmitted and str(original[key]) != str(transmitted[key]):
+            changes.append(key)
+    if transmitted.get("HMAC") in {"Absent", "Replaced tag"}:
+        changes.append("HMAC")
+    result = {"original": original, "transmitted": transmitted, "received": None, "outcome": "dropped",
+              "action": "Gateway discarded the fixture. No receiver decision was made.", "response": None,
+              "changes": changes}
+    return result
+
+
 def run_fixture(run, device):
     signals, trusted = prepare(device, run.protocol, run.scenario)
     output = run_gateway(run.protocol, run.scenario, signals)
     attempts = []
     for index, signal in output:
         original = trusted[index]
-        transmitted = view_signal(run.protocol, signal, signals[index])
-        changes = [
-            key for key, value in original["values"].items()
-            if key in transmitted.get("values", {}) and value != transmitted["values"][key]
-        ]
-        for key in ("device", "patient", "timestamp", "sequence", "message_id"):
-            if key in transmitted and str(original[key]) != str(transmitted[key]):
-                changes.append(key)
-        if transmitted.get("HMAC") in {"Absent", "Replaced tag"}:
-            changes.append("HMAC")
-        result = {"original": original, "transmitted": transmitted, "received": None, "outcome": "dropped",
-                  "action": "Gateway discarded the fixture. No receiver decision was made.", "response": None,
-                  "changes": changes}
+        result = fixture_result(run.protocol, signal, signals[index], original)
         if run.scenario != "drop":
             now = int(time())
             verification_clock = original["timestamp"] + FRESHNESS_SECONDS + 1 if run.scenario == "delay" else now

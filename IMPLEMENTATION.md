@@ -54,8 +54,15 @@
 - [x] Investigator annotations on quarantined deliveries and preserved last-verified readings.
 - [x] Automated permission, session, command and quarantine tests.
 
+## Phase 7 · Experiments, analytics and evidence exports
+
+- [x] Repeatable seeded scenarios over real loopback HL7 and FHIR receivers.
+- [x] Persisted experiment configuration, per-delivery results, integrity and transport rates, and measured latency.
+- [x] Protocol comparison, transmission history, incident trends, case progress and verification analytics.
+- [x] Transactional SHA-256 audit chain, legacy backfill and continuity verification.
+- [x] Role-checked PDF and CSV exports for all seven evidence datasets.
+
 ## Later modules
 
 - [ ] Dedicated live telemetry stream.
-- [ ] Automated scenario suite interface and results analytics.
-- [ ] CSV/PDF reports, configuration UI and methodology pages.
+- [ ] Configuration UI and methodology pages.

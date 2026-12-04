@@ -40,6 +40,7 @@ class Transmission(db.Model):
     request_summary: Mapped[str | None] = mapped_column(db.String(80))
     response_summary: Mapped[str | None] = mapped_column(db.String(80))
     simulation_id: Mapped[int | None] = mapped_column(db.ForeignKey("simulation_run.id", name="fk_transmission_simulation"), index=True)
+    fixture_attempt: Mapped[int | None]
 
 
 class VerifiedObservation(db.Model):
@@ -112,6 +113,17 @@ class AuditRecord(db.Model):
     details: Mapped[dict | None] = mapped_column(db.JSON)
     occurred_at: Mapped[int] = mapped_column(index=True)
 
+    chain_index: Mapped[int | None] = mapped_column(db.BigInteger)
+    __table_args__ = (db.UniqueConstraint("chain_index", name="uq_audit_chain_index"),)
+    previous_hash: Mapped[str | None] = mapped_column(db.String(64))
+    entry_hash: Mapped[str | None] = mapped_column(db.String(64))
+
+
+class AuditHead(db.Model):
+    id: Mapped[int] = mapped_column(primary_key=True)
+    position: Mapped[int] = mapped_column(db.BigInteger)
+    digest: Mapped[str] = mapped_column(db.String(64))
+
 
 class TestRun(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
@@ -169,6 +181,24 @@ class SimulationRun(db.Model):
     scenario: Mapped[str] = mapped_column(db.String(32))
     created_at: Mapped[int] = mapped_column(index=True)
     attempts: Mapped[list] = mapped_column(db.JSON)
+
+    experiment_id: Mapped[int | None] = mapped_column(db.ForeignKey("experiment.id", name="fk_simulation_experiment"), index=True)
+    iteration: Mapped[int | None]
+
+
+class Experiment(db.Model):
+    id: Mapped[int] = mapped_column(primary_key=True)
+    operator_id: Mapped[int] = mapped_column(db.ForeignKey("account.id"))
+    operator: Mapped[Account] = relationship()
+    device_code: Mapped[str] = mapped_column(db.ForeignKey("virtual_device.code"))
+    seed: Mapped[int]
+    iterations: Mapped[int]
+    protocols: Mapped[list] = mapped_column(db.JSON)
+    scenarios: Mapped[list] = mapped_column(db.JSON)
+    configuration: Mapped[dict] = mapped_column(db.JSON)
+    status: Mapped[str] = mapped_column(db.String(20))
+    started_at: Mapped[int]
+    finished_at: Mapped[int | None]
 
 
 class ServicePulse(db.Model):

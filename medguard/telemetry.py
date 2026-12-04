@@ -207,10 +207,12 @@ def send_panel(device: VirtualDevice, values: dict, now: int) -> str:
 @telemetry.post(ENDPOINT)
 def receive() -> Response:
     now = int(time())
+    fixture = request.environ.get("medguard.experiment", {})
     port = request.environ.get("REMOTE_PORT")
     source = f"{request.remote_addr or 'Local client'}{f':{port}' if port else ''}"
     exchange = Exchange("FHIR", f"POST {ENDPOINT}", source, request.host + ENDPOINT, perf_counter_ns(),
-                        claimed_sender=request.headers.get("X-MedGuard-Sender"))
+                        claimed_sender=request.headers.get("X-MedGuard-Sender"),
+                        simulation_id=fixture.get("run_id"), fixture_attempt=fixture.get("attempt"))
     try:
         raw = request.get_data()
     except RequestEntityTooLarge:
@@ -222,7 +224,9 @@ def receive() -> Response:
             outcome, status, issue, stored = "invalid", 400, "invalid", None
             record(exchange, outcome, None, now, "HTTP 400 OperationOutcome")
         else:
-            outcome, status, issue, stored = ingest(request.headers, raw, now, exchange)
+            outcome, status, issue, stored = ingest(
+                request.headers, raw, now, exchange, verification_time=fixture.get("verification_time"),
+            )
     db.session.commit()
     if stored is not None:
         response = fhir_response({**stored.resource, "id": stored.message_id}, status)

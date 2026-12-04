@@ -1,0 +1,8 @@
+{% set metric_labels = [('attempts','Planned delivery attempts recorded'), ('transmissions','Transmissions attempted'), ('accepted_legitimate','Legitimate messages accepted'), ('detected','Altered messages detected'), ('missed','Missed modifications'), ('false_rejections','False rejections'), ('replay_detections','Replay detections'), ('dropped','Controlled drops'), ('transport_failures','Transport failures'), ('detection_rate','Detection rate (%)'), ('false_rejection_rate','False rejection rate (%)'), ('verification_ms','Mean receiver processing (ms)'), ('round_trip_ms','Mean end-to-end round trip (ms)')] %}
+<div class="table-wrap" tabindex="0" role="region" aria-label="Protocol experiment metrics">
+<table><thead><tr><th scope="col">Metric</th>{% if totals %}<th scope="col">Overall</th>{% endif %}
+{% for name in comparison %}<th scope="col">{{ protocols[name] }}</th>{% endfor %}</tr></thead>
+<tbody>{% for key, label in metric_labels %}<tr><th scope="row">{{ label }}</th>
+{% if totals %}<td>{{ totals[key] if totals[key] is not none else '—' }}</td>{% endif %}
+{% for values in comparison.values() %}<td>{{ values[key] if values[key] is not none else '—' }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+</div>

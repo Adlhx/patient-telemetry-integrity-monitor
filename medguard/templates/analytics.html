@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% from "components.html" import chart %}
+{% block title %}Results and analytics{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}" defer></script>{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Results and analytics</h1><a class="quiet action" href="{{ url_for('reports.index') }}">Evidence reports</a></div>
+<section class="chart-section"><h2>Protocol comparison</h2>
+{% if stats %}
+{{ chart('Recorded transmissions by protocol', 'transmission-count', volumes) }}
+<div class="table-wrap" tabindex="0" role="region" aria-label="Protocol counts and verification performance"><table>
+<thead><tr><th scope="col">Protocol</th><th scope="col">Recorded</th><th scope="col">Verified</th><th scope="col">Rejected</th><th scope="col">Mean receiver processing</th><th scope="col">Measured</th></tr></thead>
+<tbody>{% for code, count, verified, avg, measured in stats %}<tr><th scope="row">{{ protocols[code] }}</th><td>{{ count }}</td><td>{{ verified }}</td><td>{{ count - verified }}</td><td>{{ "%.3f ms"|format(avg / 1000) if avg is not none else "—" }}</td><td>{{ measured }}</td></tr>{% endfor %}</tbody></table></div>
+{% if performance %}{{ chart('Mean receiver processing in milliseconds by protocol', 'verification-ms', performance) }}{% endif %}
+{% else %}<p>No transmissions recorded.</p>{% endif %}</section>
+<section class="chart-section"><h2>Latest experiment</h2>
+{% if latest %}<p><a href="{{ url_for('experiments.detail', experiment_id=latest.id) }}">Experiment #{{ latest.id }}</a> · {{ latest.status|capitalize }}</p>
+{% if rates %}{{ chart('Detection and false rejection rates by protocol', 'experiment-rates', rates) }}{% endif %}
+{% include 'metric_rows.html' %}
+{% else %}<p>No experiments recorded.</p>{% endif %}</section>
+<section class="chart-section"><h2>Security incident trend · Last 14 days (UTC)</h2>
+{{ chart('Security event counts by date', 'security-incidents', trends) }}
+<details><summary>Incident counts by date</summary><ul>{% for label, count in trends %}<li>{{ label }} · {{ count }}</li>{% endfor %}</ul></details></section>
+{% if show_cases %}<section class="chart-section"><h2>Investigation progress</h2>
+<ul class="audit-list">{% for case, percent in cases %}<li><a href="{{ url_for('cases.detail', reference=case.reference) }}">{{ case.reference }}</a>
+· {{ states[case.status] }} · <progress max="100" value="{{ percent }}" aria-label="{{ case.reference }} progress">{{ percent }}%</progress> {{ percent }}%</li>
+{% else %}<li>No investigation cases recorded.</li>{% endfor %}</ul></section>{% endif %}
+<section class="chart-section"><h2>Recent transmissions</h2>
+<ul class="audit-list">{% for row in recent %}<li><a href="{{ url_for('views.transmission_detail', entry_id=row.id) }}">#{{ row.id }}</a>
+· {{ protocols[row.protocol] }} · {{ outcomes[row.outcome] }} · {{ row.received_at|utc_time }} UTC</li>
+{% else %}<li>No transmissions recorded.</li>{% endfor %}</ul></section>
+{% endblock %}

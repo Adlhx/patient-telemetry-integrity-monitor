@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}PDF and CSV reports{% endblock %}
+{% block content %}
+<div class="page-header"><h1>PDF and CSV reports</h1></div>
+<div class="table-wrap records" tabindex="0" role="region" aria-label="Evidence reports">
+<table><thead><tr><th scope="col">Dataset</th><th scope="col">Downloads</th></tr></thead>
+<tbody>{% for code, label in datasets.items() %}<tr><th scope="row">{{ label }}</th>
+<td><a class="quiet action" href="{{ url_for('reports.download', dataset=code, format='pdf') }}" aria-label="{{ label }} PDF">PDF</a>
+<a class="quiet action" href="{{ url_for('reports.download', dataset=code, format='csv') }}" aria-label="{{ label }} CSV">CSV</a></td></tr>{% endfor %}</tbody></table>
+</div>
+{% endblock %}

@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Experiment {{ experiment.id }}{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Experiment #{{ experiment.id }}</h1><a class="quiet action" href="{{ url_for('experiments.index') }}">All experiments</a></div>
+<p>{{ experiment.status|capitalize }} · {{ experiment.device_code }} · Seed {{ experiment.seed }} · {{ experiment.iterations }} iteration(s)</p>
+<p class="action-row"><a class="quiet action" href="{{ url_for('reports.download', dataset='experiments', format='csv', experiment=experiment.id) }}">Download CSV</a>
+<a class="quiet action" href="{{ url_for('reports.download', dataset='experiments', format='pdf', experiment=experiment.id) }}">Download PDF</a></p>
+{% include 'metric_rows.html' %}
+<p class="muted">Rates use receiver decisions. A dash means no qualifying measurement. End-to-end latency measures actual local socket round trip. The delay scenario advances the verifier clock.</p>
+<section class="chart-section"><h2>Recorded attempts</h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Recorded attempts"><table>
+<thead><tr><th scope="col">Iteration</th><th scope="col">Scenario</th><th scope="col">Protocol</th><th scope="col">Expected</th><th scope="col">Transport</th><th scope="col">Receiver outcome</th><th scope="col">Response</th></tr></thead><tbody>
+{% for run, row in rows %}<tr><th scope="row">{{ run.iteration }}</th><td>{{ scenarios[run.scenario] }}</td><td>{{ run.protocol }}</td><td>{{ row.expected|capitalize }}</td>
+<td>{{ row.transport|capitalize }}</td><td>{% if row.transmission_id %}<a href="{{ url_for('views.transmission_detail', entry_id=row.transmission_id) }}">{{ row.outcome }}</a>{% else %}{{ row.outcome }}{% endif %}</td><td>{{ row.response or '—' }}</td></tr>
+{% else %}<tr><td colspan="7">No attempts have been recorded.</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}

@@ -58,6 +58,12 @@ def fixture_comparison(event):
         return None
     ids = db.session.scalars(db.select(Transmission.id).filter_by(simulation_id=run.id)
                              .order_by(Transmission.id)).all()
+    if message.fixture_attempt is not None:
+        attempt = next((item for item in run.attempts if item.get("ordinal") == message.fixture_attempt), None)
+        if attempt:
+            return {"run": run.id, "original": attempt.get("original"), "received": attempt.get("received"),
+                    "differences": attempt.get("changes", []), "operator_id": run.operator_id}
+        return None
     delivered = [attempt for attempt in run.attempts if attempt.get("received") is not None]
     if message.id in ids and ids.index(message.id) < len(delivered):
         attempt = delivered[ids.index(message.id)]

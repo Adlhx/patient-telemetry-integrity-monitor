@@ -6,6 +6,7 @@ from flask import Flask
 from flask_migrate import Migrate
 from sqlalchemy import event
 
+from . import audit_chain  # Register the audit append hook.
 from .config import environment_config, validate_config
 from .models import db
 
@@ -27,6 +28,9 @@ def create_app(config: dict | None = None) -> Flask:
 
     Migrate(app, db)
     from .access_views import access
+    from .analytics import analytics
+    from .experiments import experiments
+    from .reports import reports
     from .auth import auth
     from .quarantine import quarantine
     from .case_views import cases
@@ -43,6 +47,9 @@ def create_app(config: dict | None = None) -> Flask:
 
     app.register_blueprint(auth)
     app.register_blueprint(access)
+    app.register_blueprint(analytics)
+    app.register_blueprint(experiments)
+    app.register_blueprint(reports)
     app.register_blueprint(quarantine)
     app.register_blueprint(cases)
     app.register_blueprint(telemetry)

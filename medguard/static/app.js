@@ -57,14 +57,19 @@ if (readings.length) {
 if (typeof Chart !== "undefined") {
   for (const canvas of document.querySelectorAll("[data-chart]")) {
     const points = JSON.parse(canvas.dataset.points);
-    const history = canvas.dataset.chart === "heart-rate";
+    const kind = canvas.dataset.chart;
+    const history = kind === "heart-rate" || kind === "security-incidents";
+    const unit = {
+      "heart-rate": "Beats per minute", "verification-ms": "Milliseconds",
+      "security-incidents": "Security events", "experiment-rates": "Percent",
+    }[kind] ?? "Transmissions";
     new Chart(canvas, {
       type: history ? "line" : "bar",
       data: {
         labels: points.map(([label]) => label),
         datasets: [{
           data: points.map(([, value]) => value),
-          label: history ? "Heart rate (bpm)" : "Transmissions",
+          label: unit,
           borderColor: "#0f766e",
           backgroundColor: history ? "#0f766e" : ["#0f766e", "#b91c1c"],
           maxBarThickness: 64,
@@ -76,13 +81,28 @@ if (typeof Chart !== "undefined") {
         plugins: { legend: { display: false } },
         scales: {
           y: {
-            beginAtZero: !history,
-            ticks: { precision: 0 },
-            title: { display: true, text: history ? "Beats per minute" : "Transmissions" },
+            beginAtZero: kind !== "heart-rate",
+            max: kind === "experiment-rates" ? 100 : undefined,
+            ticks: kind === "verification-ms" ? {} : { precision: 0 },
+            title: { display: true, text: unit },
           },
           x: { ticks: { maxTicksLimit: 6 } },
         },
       },
     });
   }
+}
+
+const experimentForm = document.querySelector("[data-experiment-form]");
+if (experimentForm) {
+  const runButton = experimentForm.querySelector("button");
+  const runStatus = experimentForm.querySelector("[data-experiment-status]");
+  experimentForm.addEventListener("submit", () => {
+    runButton.disabled = true;
+    runStatus.textContent = "Running local deliveries…";
+  });
+  addEventListener("pageshow", () => {
+    if (experimentForm.querySelector('select[name="device"]').options.length) runButton.disabled = false;
+    runStatus.textContent = "";
+  });
 }

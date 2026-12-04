@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Automated test scenarios{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Automated test scenarios</h1><a class="quiet action" href="{{ url_for('analytics.index') }}">Results and analytics</a></div>
+{% if can_run %}
+<form class="inventory-form" method="post" data-experiment-form>
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <input type="hidden" name="command_id" value="{{ command_id }}">
+  <label>Virtual monitor<select name="device" required>{% for device in devices %}<option>{{ device.code }}</option>{% endfor %}</select></label>
+  <label>Iterations per scenario and protocol<input name="iterations" type="number" min="1" max="10" value="1" required></label>
+  <label>Fixed seed<input name="seed" type="number" min="0" max="2147483647" value="404" required></label>
+  <fieldset><legend>Protocols</legend>{% for code, label in protocols.items() %}
+    <label><span><input type="checkbox" name="protocol" value="{{ code }}" checked> {{ label }}</span></label>{% endfor %}
+  </fieldset>
+  <fieldset><legend>Scenarios</legend>{% for code, label in scenarios.items() %}
+    <label><span><input type="checkbox" name="scenario" value="{{ code }}" checked> {{ label }}</span></label>{% endfor %}
+  </fieldset>
+  <div><button class="primary" {% if not devices %}disabled{% endif %}>Run experiment</button><p role="status" data-experiment-status></p></div>
+</form>
+{% endif %}
+<section class="chart-section"><h2>Experiment history</h2>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Experiment history"><table>
+<thead><tr><th scope="col">Run</th><th scope="col">Monitor</th><th scope="col">Protocols</th><th scope="col">Seed</th><th scope="col">Iterations</th><th scope="col">Status</th><th scope="col">Started · UTC</th></tr></thead>
+<tbody>{% for run in runs %}<tr><th scope="row"><a href="{{ url_for('experiments.detail', experiment_id=run.id) }}">#{{ run.id }}</a></th>
+<td>{{ run.device_code }}</td><td>{{ run.protocols|join(', ') }}</td><td>{{ run.seed }}</td><td>{{ run.iterations }}</td><td>{{ run.status|capitalize }}</td><td>{{ run.started_at|utc_time }}</td></tr>
+{% else %}<tr><td colspan="7">No experiments recorded.</td></tr>{% endfor %}</tbody></table></div></section>
+{% endblock %}

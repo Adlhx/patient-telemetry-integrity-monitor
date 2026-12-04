@@ -147,8 +147,9 @@ def address(endpoint) -> str:
 class Receiver(socketserver.TCPServer):
     allow_reuse_address = True
 
-    def __init__(self, app: Flask, bind: str, port: int):
+    def __init__(self, app: Flask, bind: str, port: int, fixture=None):
         self.app = app
+        self.fixture = fixture
         self.next_pulse = 0
         super().__init__((bind, port), Handler)
 
@@ -158,6 +159,8 @@ class Receiver(socketserver.TCPServer):
         super().serve_forever(poll_interval)
 
     def service_actions(self):
+        if self.fixture is not None:
+            return
         stamp = int(time())
         if stamp >= self.next_pulse:
             self.next_pulse = stamp + 3
@@ -169,15 +172,20 @@ class Receiver(socketserver.TCPServer):
 class Handler(socketserver.BaseRequestHandler):
     def handle(self):
         with self.server.app.app_context():
+            fixture = dict(self.server.fixture or {})
             exchange = Exchange("HL7", "ORU^R01 over MLLP", address(self.client_address),
-                                address(self.request.getsockname()), perf_counter_ns())
+                                address(self.request.getsockname()), perf_counter_ns(),
+                                simulation_id=fixture.get("run_id"), fixture_attempt=fixture.get("attempt"))
             try:
                 payload = receive_frame(self.request)
             except (OSError, ValueError):
                 payload = None
             now = int(time())
             begin_write()
-            outcome, sender, wire_id = inspect_message(payload, exchange, now) if payload else ("invalid", None, "UNKNOWN")
+            verification_time = fixture.get("verification_time", now)
+            outcome, sender, wire_id = inspect_message(payload, exchange, verification_time) if payload else (
+                "invalid", None, "UNKNOWN",
+            )
             record(exchange, outcome, sender, now, f"ACK {ACK_CODES[outcome]} · {wire_id}")
             db.session.commit()
             try:
@@ -187,15 +195,23 @@ class Handler(socketserver.BaseRequestHandler):
                 current_app.logger.info("telemetry protocol=HL7 ack=not_delivered")
 
 
-def send(payload: bytes, message_id: str, port: int) -> tuple[str, str]:
+def exchange_ack(payload: bytes, port: int) -> bytes:
     with socket.create_connection(("127.0.0.1", port), timeout=TIMEOUT) as connection:
         connection.sendall(frame(payload))
-        response = receive_frame(connection).decode("ascii")
+        return receive_frame(connection)
+
+
+def send(payload: bytes, message_id: str, port: int) -> tuple[str, str]:
+    return parse_ack(exchange_ack(payload, port), message_id)
+
+
+def parse_ack(payload: bytes, message_id: str, *, allow_unknown=False) -> tuple[str, str]:
+    response = payload.decode("ascii")
     segments = response.rstrip("\r").split("\r")
     fields = segments[1].split("|") if len(segments) == 2 else []
     if (not segments[0].startswith("MSH|") or "|ACK^R01^ACK|" not in segments[0]
             or len(fields) != 4 or fields[0] != "MSA" or fields[1] not in {"AA", "AE", "AR"}
-            or fields[2] != control_id(message_id)):
+            or (fields[2] != control_id(message_id) and not (allow_unknown and fields[2] == "UNKNOWN" and fields[1] == "AR"))):
         raise ValueError("Unexpected or uncorrelated HL7 acknowledgement")
     return fields[1], fields[3]
 
