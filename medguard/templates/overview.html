@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% from "components.html" import badge, chart, summary %}
+{% block scripts %}{% if chart_points %}<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}" defer></script>{% endif %}{% endblock %}
+{% block content %}
+<div class="page-header">
+  <h1>Telemetry overview</h1>
+  <a class="quiet action" href="{{ url_for('views.overview') }}">{{ icon('refresh') }} Refresh</a>
+</div>
+{{ summary([('Synthetic monitors', monitors|length),
+            ('With verified readings', latest.values()|select|list|length),
+            ('Awaiting first reading', latest.values()|reject|list|length)], 'Monitor summary') }}
+<section class="table-section" aria-labelledby="monitor-title">
+  <div class="section-heading"><h2 id="monitor-title">Patient monitors</h2><span>FHIR R4</span></div>
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="monitor-title">
+    <table>
+      <thead><tr><th scope="col">Monitor</th><th scope="col">Ward</th><th scope="col">Patient ID</th><th scope="col">Heart rate</th><th scope="col">Last verified</th><th scope="col">Status</th></tr></thead>
+      <tbody>
+      {% for sender, (ward, patient) in monitors.items() %}
+        {% set reading = latest[sender] %}
+        <tr>
+          <th scope="row"><span class="device">{{ icon('monitor') }} {{ sender }}</span></th>
+          <td>{{ ward }}</td><td class="muted">{{ patient }}</td>
+          <td>{% if reading %}<strong class="vital">{{ reading.resource.valueQuantity.value }}</strong> <span class="muted">bpm</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td>{% if reading %}<span data-observed-at="{{ reading.sent_at }}" title="{{ reading.sent_at|utc_time }} UTC">{{ reading.sent_at|age }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td>{{ badge('Verified', 'verified') if reading else badge('Awaiting data') }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+<section class="chart-section" aria-labelledby="trend-title">
+  <div class="section-heading"><h2 id="trend-title">Verified heart-rate history</h2><span>UTC</span></div>
+  {% if monitors %}
+  <form class="filters" method="get">
+    <label>Monitor
+      <select name="monitor">
+        {% for monitor in monitors %}<option {% if monitor == selected %}selected{% endif %}>{{ monitor }}</option>{% endfor %}
+      </select>
+    </label>
+    <button class="quiet">Show history</button>
+  </form>
+  {% endif %}
+  {% if chart_points %}
+    {{ chart('Verified heart-rate history in beats per minute', 'heart-rate', chart_points) }}
+    <details class="chart-data">
+      <summary>View chart data</summary>
+      <ol>{% for stamp, value in chart_points %}<li>{{ stamp }} UTC · {{ value }} bpm</li>{% endfor %}</ol>
+    </details>
+  {% else %}
+    <p class="empty">No verified heart-rate readings for this monitor.</p>
+  {% endif %}
+</section>
+{% endblock %}

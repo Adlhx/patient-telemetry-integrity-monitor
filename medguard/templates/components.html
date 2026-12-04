@@ -1,0 +1,19 @@
+{% macro badge(label, state='pending') -%}
+<span class="status {{ state }}">{{ label }}</span>
+{%- endmacro %}
+
+{% macro metric_card(label, value) -%}
+<div class="metric-card col-4"><span>{{ label }}</span><strong>{{ value }}</strong></div>
+{%- endmacro %}
+
+{% macro summary(items, label) %}
+<div class="summary row g-0" aria-label="{{ label }}">
+  {% for name, value in items %}{{ metric_card(name, value) }}{% endfor %}
+</div>
+{% endmacro %}
+
+{% macro chart(label, kind, points) %}
+<div class="chart-panel">
+  <canvas data-chart="{{ kind }}" data-points="{{ points|tojson|forceescape }}" role="img" aria-label="{{ label }}"></canvas>
+</div>
+{% endmacro %}

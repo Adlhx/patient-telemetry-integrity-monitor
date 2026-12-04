@@ -1,0 +1,51 @@
+import logging
+import os
+
+from dotenv import load_dotenv
+from flask import Flask
+from flask_migrate import Migrate
+from sqlalchemy import event
+
+from .config import environment_config, validate_config
+from .models import db
+
+
+def create_app(config: dict | None = None) -> Flask:
+    app = Flask(__name__, instance_relative_config=True)
+    load_dotenv(dotenv_path=".env")
+    app.config.from_mapping(environment_config())
+    if config:
+        app.config.update(config)
+    validate_config(app.config)
+    app.logger.setLevel(logging.INFO)
+    os.makedirs(app.instance_path, exist_ok=True)
+    db.init_app(app)
+    with app.app_context():
+        @event.listens_for(db.engine, "connect")
+        def sqlite_settings(connection, _record):
+            connection.execute("PRAGMA foreign_keys = ON")
+
+    Migrate(app, db)
+    from .auth import auth
+    from .commands import create_user, setup
+    from .errors import register_error_handlers
+    from .telemetry import telemetry
+    from .views import views
+
+    app.register_blueprint(auth)
+    app.register_blueprint(telemetry)
+    app.register_blueprint(views)
+    app.cli.add_command(create_user)
+    app.cli.add_command(setup)
+    register_error_handlers(app)
+
+    @app.after_request
+    def response_headers(response):
+        response.headers["Cache-Control"] = "no-store"
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+        )
+        return response
+
+    return app

@@ -1,0 +1,22 @@
+services:
+  medguard:
+    build: .
+    environment:
+      MEDGUARD_SESSION_KEY: ${MEDGUARD_SESSION_KEY:?Set a lab session key}
+      MEDGUARD_HMAC_KEY: ${MEDGUARD_HMAC_KEY:?Set a lab telemetry key}
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - lab-data:/lab/instance
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/login', timeout=2).close()"]
+      interval: 2s
+      timeout: 3s
+      retries: 10
+    networks:
+      - lab
+networks:
+  lab:
+    driver: bridge
+volumes:
+  lab-data:

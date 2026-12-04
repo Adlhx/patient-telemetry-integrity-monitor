@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="page-header"><h1 id="records-title">{{ title }}</h1></div>
+<div class="table-wrap records" tabindex="0" role="region" aria-labelledby="records-title">
+  <table>
+    <thead><tr>{% for heading in headings %}<th scope="col">{{ heading }}</th>{% endfor %}</tr></thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <th scope="row">{{ row[0] }}</th>
+        {% for value in row[1:] %}<td>{{ value if value is not none else '—' }}</td>{% endfor %}
+      </tr>
+      {% else %}
+      <tr><td colspan="{{ headings|length }}" class="empty">{{ empty }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% if page and page.pages > 1 %}
+<nav class="pagination" aria-label="Record pages">
+  {% if page.has_prev %}<a href="?page={{ page.prev_num }}">Previous</a>{% endif %}
+  <span>Page {{ page.page }} of {{ page.pages }}</span>
+  {% if page.has_next %}<a href="?page={{ page.next_num }}">Next</a>{% endif %}
+</nav>
+{% endif %}
+{% endblock %}

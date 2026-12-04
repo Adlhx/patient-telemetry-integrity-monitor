@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Transmission log{% endblock %}
+{% from "components.html" import badge, chart, summary %}
+{% block scripts %}{% if counts %}<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}" defer></script>{% endif %}{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Transmission log</h1></div>
+{% set verified = counts.get('verified', 0) %}
+{% set total = counts.values()|sum %}
+{{ summary([('Received', total), ('Verified', verified), ('Rejected', total - verified)], 'Transmission summary') }}
+<section class="table-section" aria-labelledby="events-title">
+  <div class="section-heading"><h2 id="events-title">FHIR R4 events</h2><span>UTC</span></div>
+  <form class="filters" method="get" aria-label="Filter transmissions">
+    <label>Monitor<input type="search" name="sender" value="{{ sender }}" maxlength="32" placeholder="Monitor ID"></label>
+    <label>Outcome<select name="outcome">
+      <option value="">All outcomes</option>
+      {% for code, label in outcomes.items() %}<option value="{{ code }}" {% if code == selected_outcome %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></label>
+    <button class="primary">Apply filters</button>
+    {% if sender or selected_outcome %}<a class="quiet action" href="{{ url_for('views.transmissions') }}">Clear filters</a>{% endif %}
+  </form>
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="events-title">
+    <table>
+      <thead><tr><th scope="col">Event</th><th scope="col">Received</th><th scope="col">Authenticated monitor</th><th scope="col">Outcome</th></tr></thead>
+      <tbody>
+      {% for entry in page.items %}
+      <tr><th scope="row">#{{ entry.id }}</th><td>{{ entry.received_at|utc_time }}</td><td>{{ entry.sender or 'Unidentified' }}</td><td>{{ badge(outcomes[entry.outcome], 'verified' if entry.outcome == 'verified' else 'rejected') }}</td></tr>
+      {% else %}
+      <tr><td colspan="4" class="empty">No matching transmissions.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if page.pages > 1 %}
+  <nav class="pagination" aria-label="Transmission pages">
+    {% if page.has_prev %}<a href="{{ url_for('views.transmissions', page=page.prev_num, outcome=selected_outcome, sender=sender) }}">Previous</a>{% endif %}
+    <span>Page {{ page.page }} of {{ page.pages }}</span>
+    {% if page.has_next %}<a href="{{ url_for('views.transmissions', page=page.next_num, outcome=selected_outcome, sender=sender) }}">Next</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% if total %}
+<section class="chart-section" aria-labelledby="outcome-title">
+  <div class="section-heading"><h2 id="outcome-title">Transmission totals</h2></div>
+  {{ chart('All transmissions: ' ~ verified ~ ' verified and ' ~ (total - verified) ~ ' rejected', 'outcomes',
+           [('Verified', verified), ('Rejected', total - verified)]) }}
+</section>
+{% endif %}
+{% endblock %}

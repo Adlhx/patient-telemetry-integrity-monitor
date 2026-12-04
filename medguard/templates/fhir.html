@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% from "components.html" import badge %}
+{% block title %}FHIR R4{% endblock %}
+{% block content %}
+<div class="page-header"><h1>FHIR R4</h1>{{ badge('Available', 'verified') }}</div>
+<dl class="integration">
+  <dt>Receive synthetic observations</dt><dd><code>POST /fhir/r4/Observation</code></dd>
+  <dt>Read a verified observation</dt><dd><code>GET /fhir/r4/Observation/&lt;id&gt;</code></dd>
+  <dt>Lab sender</dt><dd><code>python -m medguard.telemetry</code></dd>
+</dl>
+{% endblock %}
