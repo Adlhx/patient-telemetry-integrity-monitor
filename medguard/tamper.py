@@ -1,6 +1,7 @@
 import json
 import subprocess
 import sys
+from http.client import HTTPConnection, HTTPException
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from time import perf_counter_ns, time, time_ns
@@ -42,13 +43,29 @@ def prepare(device, protocol, scenario, *, seed=None, sample_index=0):
 
 
 def run_gateway(protocol, scenario, signals):
+    fixture = json.dumps({"protocol": protocol, "scenario": scenario, "signals": signals})
+    if current_app.config.get("CONTAINER_GATEWAY"):
+        connection = HTTPConnection("tamper-gateway", 8090, timeout=5)
+        try:
+            connection.request("POST", "/fixtures", fixture, {"Content-Type": "application/json"})
+            with connection.getresponse() as response:
+                if response.status != 200:
+                    raise ValueError("The internal gateway rejected the fixture.")
+                body = response.read(65537)
+                if len(body) > 65536:
+                    raise ValueError("The internal gateway response is too large.")
+                return json.loads(body)
+        except HTTPException as error:
+            raise ValueError("The internal gateway returned an unusable response.") from error
+        finally:
+            connection.close()
     # The isolated interpreter receives only signed synthetic fixtures through stdin.
     # The gateway ships no app imports and does not inherit the application's environment.
     script = Path(__file__).with_name("fixture_gateway.py").resolve()
     with TemporaryDirectory(prefix="medguard-fixture-") as directory:
         result = subprocess.run(
             [sys.executable, "-I", "-S", str(script)], cwd=directory, env={},
-            input=json.dumps({"protocol": protocol, "scenario": scenario, "signals": signals}),
+            input=fixture,
             text=True, capture_output=True, check=True, timeout=5,
         )
     return json.loads(result.stdout)

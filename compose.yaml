@@ -1,47 +1,151 @@
+x-app: &app
+  image: medguard-lab-app:local
+  pull_policy: never
+  init: true
+  stop_grace_period: 20s
+  security_opt:
+    - no-new-privileges:true
+
+x-health: &health
+  interval: 4s
+  timeout: 3s
+  retries: 12
+  start_period: 5s
+
+x-simulator: &simulator
+  <<: *app
+  volumes:
+    - lab-data:/lab/instance
+  networks: [healthcare]
+  depends_on:
+    medguard:
+      condition: service_healthy
+
 services:
   medguard:
-    build: .
-    environment: &lab_environment
+    <<: *app
+    build:
+      context: .
+      target: application
+    environment:
       MEDGUARD_SESSION_KEY: ${MEDGUARD_SESSION_KEY:?Set a lab session key}
       MEDGUARD_HMAC_KEY: ${MEDGUARD_HMAC_KEY:?Set a lab telemetry key}
+      MEDGUARD_CONTAINER_GATEWAY: "1"
+      MEDGUARD_MANAGEMENT_ONLY: "1"
+      MEDGUARD_DEMO: ${MEDGUARD_DEMO:-0}
     ports:
-      - "127.0.0.1:8000:8000"
+      - "127.0.0.1:${MEDGUARD_DASHBOARD_PORT:-8000}:8000"
     volumes:
       - lab-data:/lab/instance
     healthcheck:
-      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/login', timeout=2).close()"]
-      interval: 2s
-      timeout: 3s
-      retries: 10
-    networks:
-      - lab
-  monitor-worker:
-    build: .
-    environment: *lab_environment
-    command: ["flask", "--app", "medguard", "monitor-worker"]
+      <<: *health
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/health', timeout=2).close()"]
+    networks: [management, fixture]
+    depends_on:
+      tamper-gateway:
+        condition: service_healthy
+
+  monitor-simulator-1:
+    <<: *simulator
+    command: ["flask", "--app", "medguard.compose_lab:create_worker_app", "monitor-worker", "--shard", "0"]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-m", "medguard.compose_lab", "health-pulse", "monitor-worker-0"]
+
+  monitor-simulator-2:
+    <<: *simulator
+    command: ["flask", "--app", "medguard.compose_lab:create_worker_app", "monitor-worker", "--shard", "1"]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-m", "medguard.compose_lab", "health-pulse", "monitor-worker-1"]
+
+  monitor-simulator-3:
+    <<: *simulator
+    command: ["flask", "--app", "medguard.compose_lab:create_worker_app", "monitor-worker", "--shard", "2"]
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-m", "medguard.compose_lab", "health-pulse", "monitor-worker-2"]
+
+  telemetry-sender:
+    <<: *app
+    environment:
+      MEDGUARD_HMAC_KEY: ${MEDGUARD_HMAC_KEY:?Set a lab telemetry key}
+      MEDGUARD_CONTAINER_GATEWAY: "1"
+      MEDGUARD_DEMO: ${MEDGUARD_DEMO:-0}
+    command: ["python", "-m", "medguard.compose_lab", "sender"]
+    volumes:
+      - lab-data:/lab/instance:ro
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-m", "medguard.compose_lab", "health-sender"]
+    networks: [healthcare, fixture]
+    depends_on:
+      fhir-receiver:
+        condition: service_healthy
+      mllp-receiver:
+        condition: service_healthy
+      tamper-gateway:
+        condition: service_healthy
+      monitor-simulator-1:
+        condition: service_healthy
+      monitor-simulator-2:
+        condition: service_healthy
+      monitor-simulator-3:
+        condition: service_healthy
+
+  tamper-gateway:
+    image: medguard-lab-gateway:local
+    build:
+      context: .
+      target: gateway
+    pull_policy: never
+    init: true
+    read_only: true
+    stop_grace_period: 15s
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8090/health', timeout=2).close()"]
+    networks: [fixture]
+
+  mllp-receiver:
+    <<: *app
+    environment: &receiver_environment
+      MEDGUARD_HMAC_KEY: ${MEDGUARD_HMAC_KEY:?Set a lab telemetry key}
+    command: ["flask", "--app", "medguard.compose_lab:create_receiver_app", "mllp-receiver", "--container-network"]
     volumes:
       - lab-data:/lab/instance
-    networks:
-      - lab
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-m", "medguard.compose_lab", "health-pulse", "mllp-receiver"]
+    networks: [healthcare]
     depends_on:
       medguard:
         condition: service_healthy
-  mllp-receiver:
-    build: .
-    environment: *lab_environment
-    command: ["flask", "--app", "medguard", "mllp-receiver", "--container-network"]
-    ports:
-      - "127.0.0.1:2575:2575"
+
+  fhir-receiver:
+    <<: *app
+    environment: *receiver_environment
+    command: ["waitress-serve", "--listen=0.0.0.0:8001", "--call", "medguard.compose_lab:create_fhir_app"]
     volumes:
       - lab-data:/lab/instance
-    networks:
-      - lab
+    healthcheck:
+      <<: *health
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8001/health', timeout=2).close()"]
+    networks: [healthcare]
     depends_on:
       medguard:
         condition: service_healthy
 
 networks:
-  lab:
+  management:
     driver: bridge
+  healthcare:
+    internal: true
+  fixture:
+    internal: true
+
 volumes:
   lab-data:

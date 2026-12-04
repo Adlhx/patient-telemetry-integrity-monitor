@@ -4,7 +4,7 @@ import os
 from dotenv import load_dotenv
 from flask import Flask
 from flask_migrate import Migrate
-from sqlalchemy import event
+from sqlalchemy import event, text
 
 from . import audit_chain  # Register the audit append hook.
 from .config import environment_config, validate_config
@@ -63,6 +63,11 @@ def create_app(config: dict | None = None) -> Flask:
     app.cli.add_command(monitor_worker)
     app.cli.add_command(receiver_command)
     register_error_handlers(app)
+
+    @app.get("/health")
+    def health():
+        db.session.execute(text("SELECT position FROM audit_head WHERE id = 1")).scalar_one()
+        return {"status": "ready"}
 
     @app.after_request
     def response_headers(response):

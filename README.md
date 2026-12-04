@@ -112,20 +112,31 @@ Detection rate is detected modifications divided by altered deliveries with a re
 
 **Audit continuity** verifies the SHA-256 chain of application audit records. Each entry hashes its position, previous digest, actor ID, action, UTC occurrence time and structured details. The migration chains the existing records in ID order. The audit record and local head are written in the same database transaction. Continuity against a local head is tamper-evident under ordinary access. A privileged writer could rewrite both the records and head. The chain covers application audit records; separately stored monitor history is included in access exports.
 
-## Docker Compose
+## Docker Compose submission
 
-The lab uses a dedicated Docker bridge and publishes HTTP (8000) and MLLP (2575) on host loopback. The database lives in the `lab-data` volume. After filling in `.env`:
+Build once with the dependencies available, then start from the local images. Only the management dashboard is published on the host, at `127.0.0.1:8000` by default. The experiment and sender traffic stay inside the lab.
 
 ```sh
-docker compose up --build -d --wait
+docker compose build
+docker compose up -d --no-build --pull never --wait
 docker compose exec medguard flask --app medguard setup
+docker compose exec telemetry-sender python -m medguard.compose_lab demo
 ```
 
-Compose starts both receivers and the monitor worker. Use the local browser and host senders as shown above.
+Optional `MEDGUARD_DEMO=1` starts three fictional monitors on a fresh volume and enables periodic synthetic sending. The on-demand command above also works with the option off. Stop the stack with `docker compose down` to preserve stored evidence. The host-development FHIR and HL7 examples earlier in this README apply when using the host Flask and MLLP processes.
+
+| Submission material | File |
+| --- | --- |
+| Installation and offline operation | [Installation guide](docs/installation.md) |
+| Login, device controls, incidents and exports | [User manual](docs/user-manual.md) |
+| Service boundaries and diagrams | [Architecture](docs/architecture.md), [Network](docs/network.md), [Database ER](docs/database-er.md), [Data flow](docs/data-flow.md) |
+| Design and threat assessment | [Security design](docs/security-design.md), [Threat model](docs/threat-model.md), [Protocol profiles](docs/telemetry-profiles.md) |
+| Verification | [Test plan](docs/test-plan.md), [Actual test results](docs/test-results.md), [Known limitations](docs/known-limitations.md) |
+| Presentation | [Demonstration guide](docs/demonstration.md) |
 
 ## Verification and project layout
 
-All 57 tests passed. The experiment test ran every scenario twice over real loopback HL7 and FHIR, verified stored decisions and timing measurements, and checked report downloads. Tests also distinguish a transport failure from a rejection and detect an audit entry edit and tail deletion. All seven PDF report layouts were rendered and inspected using stored lab evidence. The suite needs loopback socket permission.
+See the [recorded test results](docs/test-results.md) for the actual host and Compose pass/fail summaries. The host tests need temporary loopback sockets.
 
 ```sh
 python -m pytest -q

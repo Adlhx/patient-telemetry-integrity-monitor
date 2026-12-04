@@ -1,5 +1,7 @@
 import hashlib
-from time import sleep, time
+from signal import SIGTERM, signal
+from threading import Event
+from time import time
 
 import click
 from flask.cli import with_appcontext
@@ -49,16 +51,20 @@ def mark_service(name: str, stamp: int) -> None:
     ))
 
 
-def tick(now: int) -> int:
+def tick(now: int, shard: int | None = None) -> int:
     from .monitor_access import expire_sessions
 
     try:
         begin_write()
         expire_sessions(now)
-        mark_service("monitor-worker", now)
+        mark_service("monitor-worker" if shard is None else f"monitor-worker-{shard}", now)
+        if shard is not None:
+            mark_service("monitor-worker", now)
         due = db.session.scalars(db.select(VirtualDevice).where(
             VirtualDevice.archived.is_(False), VirtualDevice.state == "running", VirtualDevice.next_sample_at <= now,
         )).all()
+        if shard is not None:
+            due = [device for device in due if sum(device.code.encode("ascii")) % 3 == shard]
         for device in due:
             generate(device, now)
             device.next_sample_at = now + device.interval_seconds
@@ -71,12 +77,15 @@ def tick(now: int) -> int:
 
 @click.command("monitor-worker")
 @click.option("--once", is_flag=True, help="Process due monitors once and exit.")
+@click.option("--shard", type=click.IntRange(0, 2), help="Own one of three stable monitor partitions.")
 @with_appcontext
-def monitor_worker(once: bool) -> None:
+def monitor_worker(once: bool, shard: int | None) -> None:
     """Generate scheduled readings and expire monitor sessions."""
-    while True:
-        count = tick(int(time()))
+    stopped = Event()
+    signal(SIGTERM, lambda *_: stopped.set())
+    while not stopped.is_set():
+        count = tick(int(time()), shard)
         if once:
             click.echo(f"Generated {count} reading(s).")
             return
-        sleep(1)
+        stopped.wait(1)

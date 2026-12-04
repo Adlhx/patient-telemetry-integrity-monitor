@@ -9,7 +9,7 @@ from time import perf_counter_ns, time, time_ns
 from uuid import UUID, uuid4
 
 from dotenv import load_dotenv
-from flask import Blueprint, Response, current_app, g, request, url_for
+from flask import Blueprint, Response, abort, current_app, g, request, url_for
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from .catalogue import MONITORS
@@ -208,6 +208,8 @@ def send_panel(device: VirtualDevice, values: dict, now: int) -> str:
 def receive() -> Response:
     now = int(time())
     fixture = request.environ.get("medguard.experiment", {})
+    if current_app.config["MANAGEMENT_ONLY"] and not fixture:
+        abort(404)
     port = request.environ.get("REMOTE_PORT")
     source = f"{request.remote_addr or 'Local client'}{f':{port}' if port else ''}"
     exchange = Exchange("FHIR", f"POST {ENDPOINT}", source, request.host + ENDPOINT, perf_counter_ns(),

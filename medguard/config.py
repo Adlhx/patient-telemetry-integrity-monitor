@@ -5,6 +5,8 @@ from sqlalchemy.engine import make_url
 
 def environment_config() -> dict:
     return {
+        "CONTAINER_GATEWAY": os.environ.get("MEDGUARD_CONTAINER_GATEWAY") == "1",
+        "MANAGEMENT_ONLY": os.environ.get("MEDGUARD_MANAGEMENT_ONLY") == "1",
         "SECRET_KEY": os.environ.get("MEDGUARD_SESSION_KEY"),
         "HMAC_KEY": os.environ.get("MEDGUARD_HMAC_KEY"),
         "SQLALCHEMY_DATABASE_URI": os.environ.get("MEDGUARD_DATABASE") or "sqlite:///medguard.sqlite",

@@ -64,18 +64,22 @@ def delivered(protocol, signal, scenario):
     return {"body": "\r".join(segments)}
 
 
+def transform(fixture):
+    protocol, scenario, signals = fixture["protocol"], fixture["scenario"], fixture["signals"]
+    if protocol not in {"FHIR", "HL7"} or scenario not in SCENARIOS or not isinstance(signals, list):
+        raise ValueError("Unsupported fixture")
+    if len(signals) != (2 if scenario == "reorder" else 1):
+        raise ValueError("Unexpected number of fixtures")
+    if scenario == "reorder":
+        return [(1, signals[1]), (0, signals[0])]
+    if scenario == "replay":
+        return [(0, signals[0]), (0, signals[0])]
+    return [(0, delivered(protocol, signals[0], scenario))]
+
+
 def main():
     fixture = json.loads(sys.stdin.buffer.read(32768))
-    protocol, scenario, signals = fixture["protocol"], fixture["scenario"], fixture["signals"]
-    if protocol not in {"FHIR", "HL7"} or scenario not in SCENARIOS:
-        raise ValueError("Unsupported fixture")
-    if scenario == "reorder":
-        attempts = [(1, signals[1]), (0, signals[0])]
-    elif scenario == "replay":
-        attempts = [(0, signals[0]), (0, signals[0])]
-    else:
-        attempts = [(0, delivered(protocol, signals[0], scenario))]
-    json.dump(attempts, sys.stdout)
+    json.dump(transform(fixture), sys.stdout)
 
 
 def deny_side_effects(event, _arguments):

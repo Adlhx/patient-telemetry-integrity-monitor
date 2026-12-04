@@ -62,7 +62,14 @@
 - [x] Transactional SHA-256 audit chain, legacy backfill and continuity verification.
 - [x] Role-checked PDF and CSV exports for all seven evidence datasets.
 
-## Later modules
+## Phase 8 · Offline deployment and university submission
+
+- [x] Eight separate Compose services with internal healthcare and fixture networks and a localhost-only management port.
+- [x] Keyless gateway image, dependency health checks, durable SQLite storage and ordered shutdown.
+- [x] Optional automatic synthetic demo and command-driven normal, tampered, unauthenticated and replay examples.
+- [x] Installation, user, architectural, security, test and presentation guidance linked from the README.
+
+## Optional future work
 
 - [ ] Dedicated live telemetry stream.
 - [ ] Configuration UI and methodology pages.

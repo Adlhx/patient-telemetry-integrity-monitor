@@ -1,6 +1,6 @@
 from time import time
 
-from flask import Blueprint, abort, g, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, g, redirect, render_template, request, url_for
 from sqlalchemy import func, or_
 
 from .auth import require_account
@@ -58,14 +58,15 @@ def topology(now):
 
     gateway_runs = db.session.scalar(db.select(func.count()).select_from(SimulationRun))
     worker = pulse_status("monitor-worker", now)
-    node("sender", "Telemetry sender", "On demand", 2,
-         detail=f"Monitor scheduler: {worker}. External senders have no heartbeat in this view.")
+    composed = current_app.config["MANAGEMENT_ONLY"]
+    node("sender", "Telemetry sender", "Separate Compose service" if composed else "On demand", 2,
+         detail=f"Monitor scheduler: {worker}. This view observes sender activity through recorded deliveries.")
     node("gateway", "Controlled tamper gateway", "Runs recorded" if gateway_runs else "No runs recorded", 3,
          detail="Controlled fixture hand-off to protocol verifiers inside the lab application.")
     node("hl7", "HL7 v2 / MLLP receiver", pulse_status("mllp-receiver", now), 4, 0, 2,
          detail="The heartbeat is emitted by the local MLLP listener. Fixture delivery does not use its TCP socket.")
-    node("fhir", "FHIR receiver", "Flask route available", 4, 1, 2,
-         detail="The local application is serving this view and has the FHIR endpoint registered.")
+    node("fhir", "FHIR receiver", pulse_status("fhir-receiver", now) if composed else "Flask route available",
+         4, 1, 2, detail="Compose records the receiver's internal health heartbeat. The local development app serves FHIR directly.")
     node("verification", "Integrity verification", "Application service", 5,
          detail="Both protocol receivers record their acceptance or rejection here.")
     node("dashboard", "Clinical dashboard", "Verified readings only", 6, 0, 2,
@@ -76,7 +77,8 @@ def topology(now):
         node(f"ward:{ward.code}", ward.name, "Synthetic ward", 0, index, len(wards), ward=ward)
     for index, (device, ward_code) in enumerate(devices):
         state = device.state.capitalize()
-        if device.state == "running" and worker != "Recent heartbeat":
+        device_worker = pulse_status(f"monitor-worker-{sum(device.code.encode('ascii')) % 3}", now) if composed else worker
+        if device.state == "running" and device_worker != "Recent heartbeat":
             state = "Running · worker unconfirmed"
         key = f"monitor:{device.code}"
         node(key, device.code, state, 1, index, len(devices), device=device)

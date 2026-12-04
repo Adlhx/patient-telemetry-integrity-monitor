@@ -4,6 +4,8 @@ import os
 import re
 import socket
 import socketserver
+from signal import SIGTERM, signal
+from threading import Thread
 from datetime import UTC, datetime
 from time import monotonic, perf_counter_ns, time, time_ns
 from uuid import uuid4
@@ -195,8 +197,8 @@ class Handler(socketserver.BaseRequestHandler):
                 current_app.logger.info("telemetry protocol=HL7 ack=not_delivered")
 
 
-def exchange_ack(payload: bytes, port: int) -> bytes:
-    with socket.create_connection(("127.0.0.1", port), timeout=TIMEOUT) as connection:
+def exchange_ack(payload: bytes, port: int, *, host: str = "127.0.0.1") -> bytes:
+    with socket.create_connection((host, port), timeout=TIMEOUT) as connection:
         connection.sendall(frame(payload))
         return receive_frame(connection)
 
@@ -225,6 +227,7 @@ def receiver_command(port: int, container_network: bool) -> None:
     bind = "0.0.0.0" if container_network else "127.0.0.1"
     with Receiver(current_app._get_current_object(), bind, port) as receiver:
         click.echo(f"MedGuard MLLP listening on {bind}:{port}")
+        signal(SIGTERM, lambda *_: Thread(target=receiver.shutdown, daemon=True).start())
         receiver.serve_forever()
 
 
