@@ -1,5 +1,6 @@
 import hashlib
 import hmac
+import re
 from dataclasses import dataclass
 from time import perf_counter_ns
 from uuid import UUID
@@ -31,6 +32,7 @@ class Exchange:
     message_id: str | None = None
     sent_at: int | None = None
     simulation_id: int | None = None
+    claimed_sender: str | None = None
 
 
 def canonical_id(value: str) -> str:
@@ -73,7 +75,9 @@ def accept(message_id: str, sender: str, sent_at: int, sequence: int, resource: 
 
 def record(exchange: Exchange, outcome: str, sender: str | None, now: int, response: str) -> None:
     transmission = Transmission(
-        sender=sender, received_at=now, outcome=outcome, protocol=exchange.protocol,
+        sender=sender, claimed_sender=exchange.claimed_sender if (
+            exchange.claimed_sender and re.fullmatch(r"SIM-MON-[A-Z0-9-]{1,24}", exchange.claimed_sender)
+        ) else None, received_at=now, outcome=outcome, protocol=exchange.protocol,
         message_id=exchange.message_id, sent_at=exchange.sent_at, source=exchange.source,
         destination=exchange.destination, request_summary=exchange.request_summary, response_summary=response,
         processing_us=max(0, (perf_counter_ns() - exchange.started) // 1000),

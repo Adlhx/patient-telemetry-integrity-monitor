@@ -14,6 +14,7 @@ if (monitor) {
   let chart;
   let pending = false;
   let connectionLost = false;
+  let retryCommand;
 
   function drawHistory() {
     const plot = element("monitor-history");
@@ -54,6 +55,14 @@ if (monitor) {
   function render() {
     element("monitor-state").textContent = state.state[0].toUpperCase() + state.state.slice(1);
     element("transmission-state").textContent = state.transmission;
+    const rejection = element("monitor-rejection");
+    rejection.hidden = !state.rejection;
+    if (state.rejection) {
+      const age = Math.max(0, Math.floor(Date.now() / 1000) - state.verified_at);
+      const lastVerified = state.verified_at === null ? "No verified observation available"
+        : `Last verified ${age < 60 ? `${age} seconds` : `${Math.floor(age / 60)} minutes`} ago`;
+      rejection.textContent = `${state.rejection} · ${lastVerified}`;
+    }
     element("monitor-viewers").textContent = connectionLost ? "Unavailable" : state.viewers.join(", ") || "None";
     element("monitor-controller").textContent = connectionLost ? "Unavailable" : state.controller || "None";
     element("monitor-mode").textContent = !connectionLost && state.owns_control ? "Controlling" : "Viewing";
@@ -93,6 +102,13 @@ if (monitor) {
     if (action) {
       fields.set("action", action);
       if (action === "interval") fields.set("interval", interval.value);
+      if (["reset", "revoke"].includes(action)) fields.set("confirm", "yes");
+      if (action === "revoke") fields.set("justification", element("monitor-justification").value);
+      const fingerprint = JSON.stringify([action, fields.get("interval"), fields.get("justification")]);
+      if (retryCommand?.fingerprint !== fingerprint) {
+        retryCommand = { fingerprint, id: crypto.randomUUID() };
+      }
+      fields.set("command_id", retryCommand.id);
       render();
     }
     try {
@@ -100,16 +116,19 @@ if (monitor) {
         method: "POST", body: fields, signal: AbortSignal.timeout(8000),
       });
       if (response.redirected || response.status === 401) throw new Error("Sign in again to reconnect.");
-      if (response.status === 409) {
-        feedback.textContent = (await response.json()).error;
-        state.owns_control = false;
+      if (action && response.status < 500) retryCommand = undefined;
+      if (response.status === 409 || response.status === 400) {
+        const problem = response.headers.get("content-type")?.includes("application/json")
+          ? await response.json() : { error: "Monitor command was rejected. Check the requested action." };
+        feedback.textContent = problem.error;
+        if (response.status === 409) state.owns_control = false;
       } else if (!response.ok) {
         throw new Error("Monitor request failed. Check the session and retry.");
       } else {
         state = await response.json();
         connectionLost = false;
         if (action === "interval") delete interval.dataset.dirty;
-        feedback.textContent = "";
+        if (action) feedback.textContent = state.duplicate ? "Repeat request ignored." : "";
       }
     } catch (error) {
       connectionLost = true;
@@ -123,6 +142,11 @@ if (monitor) {
   for (const button of commands) {
     button.addEventListener("click", () => {
       const action = button.dataset.command;
+      if (action === "revoke" && element("monitor-justification").value.trim().length < 12) {
+        feedback.textContent = "Enter a justification of at least 12 characters.";
+        element("monitor-justification").focus();
+        return;
+      }
       if (["reset", "revoke"].includes(action) && !window.confirm(`${button.textContent}?`)) return;
       if (action === "interval" && !interval.reportValidity()) return;
       post(action);

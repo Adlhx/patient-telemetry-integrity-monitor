@@ -46,9 +46,16 @@
 - [x] Review, closure, reopening and independent approval with a complete actor timeline.
 - [x] Tests for case workflow, role restrictions, evidence provenance and migration.
 
+## Phase 6 · User access and quarantined messages
+
+- [x] Session dashboard with roles, expiry, authenticated viewer/controller activity, and administrator revocation.
+- [x] Unified access history with denied actions, changes and simulation activity.
+- [x] Confirmation, audit justification and duplicate-command prevention for sensitive operations.
+- [x] Investigator annotations on quarantined deliveries and preserved last-verified readings.
+- [x] Automated permission, session, command and quarantine tests.
+
 ## Later modules
 
 - [ ] Dedicated live telemetry stream.
 - [ ] Automated scenario suite interface and results analytics.
-- [ ] Quarantine review.
 - [ ] CSV/PDF reports, configuration UI and methodology pages.

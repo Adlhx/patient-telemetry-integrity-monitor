@@ -24,7 +24,7 @@
           <td>{% if sample %}{{ sample.values.heart_rate }} <span class="muted">bpm</span>{% else %}<span class="muted">—</span>{% endif %}</td>
           <td>{% if reading %}<strong class="vital">{{ reading_values(reading.resource).heart_rate }}</strong> <span class="muted">bpm</span>{% else %}<span class="muted">—</span>{% endif %}</td>
           <td>{% if reading %}<span data-observed-at="{{ reading.sent_at }}" title="{{ reading.sent_at|utc_time }} UTC">{{ reading.sent_at|age }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
-          <td>{{ badge('Verified', 'verified') if reading else badge('Awaiting data') }}</td>
+          <td>{{ badge(rejected[sender], 'rejected') if rejected[sender] else badge('Verified', 'verified') if reading else badge('Awaiting data') }}</td>
         </tr>
       {% endfor %}
       </tbody>

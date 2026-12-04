@@ -3,16 +3,18 @@ from time import time
 from uuid import uuid4
 
 from flask import Blueprint, abort, jsonify, render_template, request
+from sqlalchemy import and_, or_
 
 from .auth import check_csrf, require_account
 from .models import (
-    Account, ControlLease, GeneratedReading, LoginSession, MonitorAccessEvent, SyntheticPatient,
+    Account, ControlLease, GeneratedReading, LoginSession, MonitorAccessEvent, SimulationRun, SyntheticPatient,
     Transmission, VerifiedObservation, VirtualDevice, Ward, db,
 )
 from .monitor_access import (
     CONTROL_SECONDS, active_viewers, event, expire_sessions, heartbeat, live_lease, owns, visitor,
 )
 from .navigation import AUDIT, LAB
+from .safeguards import command, justification
 from .simulator import METRICS, begin_write, generate
 from .telemetry import reading_values, send_panel
 from .transmission import OUTCOMES
@@ -34,6 +36,23 @@ def latest_verified(device):
     ).order_by(VerifiedObservation.sequence.desc()).limit(1))
 
 
+def latest_transmission(device):
+    runs = db.select(SimulationRun.id).where(SimulationRun.device_code == device.code)
+    return db.session.scalar(db.select(Transmission).where(or_(
+        Transmission.sender == device.code, Transmission.simulation_id.in_(runs),
+        and_(Transmission.simulation_id.is_(None), Transmission.sender.is_(None),
+             Transmission.claimed_sender == device.code),
+    )).order_by(Transmission.id.desc()).limit(1))
+
+
+def rejection_notice(transmission):
+    if not transmission or transmission.outcome == "verified":
+        return None
+    if not transmission.sender and transmission.simulation_id is None:
+        return f"Rejected transmission with an unverified sender claim · {OUTCOMES[transmission.outcome]}"
+    return f"Latest transmission rejected · {OUTCOMES[transmission.outcome]}"
+
+
 def current_samples(device, limit):
     return db.session.scalars(db.select(GeneratedReading).filter_by(
         device_code=device.code, run=device.run,
@@ -49,8 +68,7 @@ def snapshot(device, actor, now):
     verified = latest_verified(device)
     lease = live_lease(device.code, now)
     controller = db.session.get(Account, lease.account_id).username if lease else None
-    last_event = db.session.scalar(db.select(Transmission).filter_by(sender=device.code)
-                                  .order_by(Transmission.id.desc()).limit(1))
+    last_event = latest_transmission(device)
     actions = db.session.execute(activity_rows(
         db.select(MonitorAccessEvent.action, Account.username, MonitorAccessEvent.occurred_at)
         .select_from(MonitorAccessEvent).where(MonitorAccessEvent.device_code == device.code)
@@ -62,6 +80,7 @@ def snapshot(device, actor, now):
         "verified": reading_values(verified.resource) if verified else {},
         "verified_at": verified.sent_at if verified else None,
         "transmission": OUTCOMES[last_event.outcome] if last_event else "No transmissions",
+        "rejection": rejection_notice(last_event),
         "viewers": active_viewers(device.code, now), "controller": controller, "owns_control": owns(lease, actor),
         "actions": [(action.replace("_", " ").capitalize(), user, stamp) for action, user, stamp in actions],
         "history": [[item.generated_at, item.values] for item in reversed(samples)],
@@ -115,16 +134,30 @@ def control(code):
     login = db.session.get(LoginSession, actor.login_digest)
     if not login or login.expires_at <= now:
         abort(401)
+    if action == "revoke" and actor.role != "administrator":
+        abort(403)
+    if action in {"reset", "revoke"} and request.form.get("confirm") != "yes":
+        return jsonify(error="Confirm this action before continuing."), 400
+    reason = None
+    if action == "revoke":
+        try:
+            reason = justification()
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+    receipt, repeated = command(actor.login_digest, f"monitor:{code}", {
+        "tab": actor.tab_id, "action": action, "interval": request.form.get("interval"), "reason": reason,
+    })
+    if repeated:
+        return jsonify({**snapshot(device, actor, now), "duplicate": True})
     expire_sessions(now)
     lease = db.session.get(ControlLease, code)
 
     if action == "revoke":
-        if actor.role != "administrator":
-            abort(403)
         if lease:
             event(device, lease.account_id, "control", "control_revoked", now)
             db.session.delete(lease)
-            event(device, actor.account_id, "control", "lease_revoked_by_admin", now)
+            event(device, actor.account_id, "control", "lease_revoked_by_admin", now,
+                  {"justification": reason, "affected_user": db.session.get(Account, lease.account_id).username})
     elif action == "acquire" and lease is None:
         db.session.add(ControlLease(device_code=code, login_digest=actor.login_digest, tab_id=actor.tab_id,
                                     account_id=actor.account_id, expires_at=now + CONTROL_SECONDS))
@@ -132,7 +165,7 @@ def control(code):
     elif not owns(lease, actor):
         event(device, actor.account_id, "control", "control_conflict", now)
         db.session.commit()
-        return jsonify(error="This tab does not hold the control lease."), 409
+        return jsonify(error="Monitor control conflict: this tab does not hold the exclusive lease."), 409
     elif action == "release":
         db.session.delete(lease)
         event(device, actor.account_id, "control", "control_released", now)
@@ -167,6 +200,7 @@ def control(code):
         if action not in {"acquire", "send", "interval"}:
             event(device, actor.account_id, "control", action, now)
 
+    db.session.add(receipt)
     db.session.commit()
     return jsonify(snapshot(device, actor, now))
 

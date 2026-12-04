@@ -34,7 +34,9 @@ GROUPS = {
     "Security": {
         "incidents": Page("Security incidents", "cases.events", AUDIT),
         "investigations": Page("Investigation centre", "cases.index", AUDIT),
-        "quarantine": Page("Quarantined messages", roles=AUDIT),
+        "quarantine": Page("Quarantined messages", "quarantine.index", AUDIT),
+        "user-access": Page("User Access", "access.dashboard", AUDIT),
+        "access-history": Page("Access History", "access.history", AUDIT),
         "sessions": Page("Monitor access and sessions", "monitors.access", AUDIT),
         "roles": Page("Roles and permissions", "views.roles", MANAGEMENT),
         "audit": Page("Audit log", "views.audit", AUDIT),

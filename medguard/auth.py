@@ -2,9 +2,10 @@ import hashlib
 import secrets
 from functools import wraps
 from time import time
+from uuid import uuid4
 
 from flask import Blueprint, abort, current_app, g, redirect, render_template, request, session, url_for
-from sqlalchemy import delete
+from sqlalchemy import update
 from werkzeug.security import check_password_hash, generate_password_hash
 
 from .catalogue import ROLES
@@ -23,10 +24,20 @@ def digest(token: str) -> str:
 def load_account():
     g.account = None
     token = session.get("login")
-    if token:
-        record = db.session.get(LoginSession, digest(token))
-        if record and record.expires_at > int(time()):
-            g.account = db.session.get(Account, record.account_id)
+    if not token or request.endpoint == "static":
+        return
+    record = db.session.get(LoginSession, digest(token))
+    now = int(time())
+    if record and record.expires_at > now:
+        g.account = db.session.get(Account, record.account_id)
+        if record.last_activity_at != now:
+            # Touch only the live row. A concurrent revocation cannot recreate it.
+            touched = db.session.execute(update(LoginSession).where(
+                LoginSession.token_digest == record.token_digest, LoginSession.expires_at > now,
+            ).values(last_activity_at=now)).rowcount
+            db.session.commit()
+            if not touched:
+                g.account = None
 
 
 def require_account(*roles):
@@ -77,8 +88,10 @@ def login():
         return render_template("login.html", error="Invalid username or password."), 401
     now = int(time())
     token = secrets.token_urlsafe(32)
-    db.session.execute(delete(LoginSession).where(LoginSession.expires_at <= now))
-    db.session.add(LoginSession(token_digest=digest(token), account_id=account.id, expires_at=now + current_app.config["SESSION_TTL_SECONDS"]))
+    db.session.add(LoginSession(
+        token_digest=digest(token), account_id=account.id, expires_at=now + current_app.config["SESSION_TTL_SECONDS"],
+        public_id=str(uuid4()), started_at=now, last_activity_at=now,
+    ))
     db.session.add(AuditRecord(actor_id=account.id, action="auth.login", occurred_at=now))
     db.session.commit()
     session.clear()
@@ -96,9 +109,14 @@ def logout():
 
     login_digest = digest(session["login"])
     begin_write()
-    release_login(login_digest, int(time()))
-    db.session.execute(delete(LoginSession).where(LoginSession.token_digest == login_digest))
-    db.session.add(AuditRecord(actor_id=g.account.id, action="auth.logout", occurred_at=int(time())))
+    now = int(time())
+    record = db.session.get(LoginSession, login_digest)
+    release_login(login_digest, now)
+    if record:
+        db.session.delete(record)
+    db.session.add(AuditRecord(actor_id=g.account.id, action="auth.logout", occurred_at=now,
+                               details={"started_at": record.started_at if record else None,
+                                        "last_activity_at": now}))
     db.session.commit()
     session.clear()
     return redirect(url_for("auth.login"))

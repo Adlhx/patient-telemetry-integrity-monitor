@@ -26,7 +26,9 @@ def create_app(config: dict | None = None) -> Flask:
             connection.execute("PRAGMA foreign_keys = ON")
 
     Migrate(app, db)
+    from .access_views import access
     from .auth import auth
+    from .quarantine import quarantine
     from .case_views import cases
     from .commands import create_user, setup
     from .errors import register_error_handlers
@@ -40,6 +42,8 @@ def create_app(config: dict | None = None) -> Flask:
     from .views import views
 
     app.register_blueprint(auth)
+    app.register_blueprint(access)
+    app.register_blueprint(quarantine)
     app.register_blueprint(cases)
     app.register_blueprint(telemetry)
     app.register_blueprint(tamper)

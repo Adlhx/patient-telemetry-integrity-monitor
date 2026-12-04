@@ -6,13 +6,14 @@ from tempfile import TemporaryDirectory
 from time import perf_counter_ns, time, time_ns
 from uuid import uuid4
 
-from flask import Blueprint, abort, current_app, g, redirect, render_template, request, url_for
+from flask import Blueprint, abort, current_app, g, redirect, render_template, request, session, url_for
 
-from .auth import check_csrf, require_account
+from .auth import check_csrf, digest, require_account
 from .fixture_gateway import SCENARIOS
 from .mllp import ACK_CODES, encode_oru, inspect_message
-from .models import AuditRecord, SimulationRun, VirtualDevice, db
+from .models import LoginSession, SimulationRun, VirtualDevice, db
 from .navigation import LAB
+from .safeguards import audit, command
 from .simulator import begin_write, synthetic_values
 from .telemetry import ENDPOINT, ingest, panel_request, reading_values
 from .transmission import FRESHNESS_SECONDS, Exchange, OUTCOMES, record
@@ -144,6 +145,15 @@ def lab():
         if protocol not in {"FHIR", "HL7"} or scenario not in SCENARIOS or request.form.get("confirm") != "yes":
             abort(400)
         begin_write()
+        token_digest = digest(session["login"])
+        login = db.session.get(LoginSession, token_digest)
+        if not login or login.expires_at <= int(time()):
+            abort(401)
+        receipt, repeated = command(token_digest, "tamper", {
+            "monitor": monitor, "protocol": protocol, "scenario": scenario,
+        })
+        if repeated:
+            return redirect(url_for("tamper.result", run_id=receipt.result_id), code=303)
         device = db.session.get(VirtualDevice, monitor)
         if not device or device.archived:
             abort(404)
@@ -157,13 +167,16 @@ def lab():
             db.session.rollback()
             current_app.logger.error("fixture gateway outcome=failed")
             abort(503)
-        db.session.add(AuditRecord(actor_id=g.account.id, action="lab.simulation_completed", occurred_at=run.created_at))
+        audit("lab.simulation_completed", g.account.id, run.created_at, run_id=run.id,
+              monitor=monitor, protocol=protocol, scenario=scenario)
+        receipt.result_id = run.id
+        db.session.add(receipt)
         db.session.commit()
         return redirect(url_for("tamper.result", run_id=run.id), code=303)
 
     devices = db.session.scalars(db.select(VirtualDevice).filter_by(archived=False).order_by(VirtualDevice.code)).all()
     recent = db.session.scalars(db.select(SimulationRun).order_by(SimulationRun.id.desc()).limit(12)).all()
-    return render_template("tamper.html", devices=devices, scenarios=SCENARIOS, recent=recent)
+    return render_template("tamper.html", devices=devices, scenarios=SCENARIOS, recent=recent, command_id=str(uuid4()))
 
 
 @tamper.get("/tamper-lab/<int:run_id>")

@@ -54,7 +54,8 @@ def control(user, action, code=DEVICE, **fields):
     client, tab = user
     return client.post(
         f"/monitors/{code}/control",
-        data={"csrf": csrf(client), "tab": tab, "action": action, **fields},
+        data={"csrf": csrf(client), "tab": tab, "action": action, "command_id": str(uuid4()),
+              "confirm": "yes", "justification": "Authorised laboratory maintenance", **fields},
     )
 
 
@@ -156,11 +157,11 @@ def test_admin_crud_and_access_filters(app):
     assert all(name in response.text for name in ("Intensive Care Unit", "Emergency Department", "General Ward",
                                                     "High Dependency Unit", "Test Ward", "SIM-MON-TEST"))
     assert edit("ward", "SIM-WARD-TEST", action="save", name="Renamed Ward").status_code == 303
-    assert edit("device", "SIM-MON-TEST", action="save", patient_code="SIM-PT-04", seed=46,
+    assert edit("device", "SIM-MON-TEST", action="save", patient_code="SIM-PT-04", seed=46, justification="Update the synthetic lab settings",
                 interval_seconds=9).status_code == 303
-    assert edit("patient", "SIM-PT-TEST", action="delete", confirm="yes").status_code == 303
-    assert edit("ward", "SIM-WARD-TEST", action="delete", confirm="yes").status_code == 303
-    assert edit("device", "SIM-MON-TEST", action="delete", confirm="yes").status_code == 303
+    assert edit("patient", "SIM-PT-TEST", action="delete", confirm="yes", justification="Remove temporary test inventory").status_code == 303
+    assert edit("ward", "SIM-WARD-TEST", action="delete", confirm="yes", justification="Remove temporary test inventory").status_code == 303
+    assert edit("device", "SIM-MON-TEST", action="delete", confirm="yes", justification="Remove temporary test inventory").status_code == 303
     assert client.get("/monitors/SIM-MON-TEST").status_code == 404
     with app.app_context():
         assert db.session.get(Ward, "SIM-WARD-TEST") is None

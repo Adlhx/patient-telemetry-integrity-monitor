@@ -1,3 +1,4 @@
+from uuid import uuid4
 import re
 from time import time
 
@@ -52,7 +53,7 @@ def run_scenario(client, protocol, scenario, confirm="yes"):
     with client.session_transaction() as session:
         csrf = session["csrf"]
     return client.post("/tamper-lab", data={"csrf": csrf, "monitor": "SIM-MON-04", "protocol": protocol,
-                                           "scenario": scenario, "confirm": confirm})
+                                           "scenario": scenario, "confirm": confirm, "command_id": str(uuid4())})
 
 
 @pytest.mark.parametrize("protocol", ["FHIR", "HL7"])
@@ -117,9 +118,9 @@ def test_topology_uses_observed_services_and_authenticated_sessions(app):
     with operator.session_transaction() as session:
         headers = {"csrf": session["csrf"], "tab": tab}
     assert operator.post("/monitors/SIM-MON-04/heartbeat", data=headers).status_code == 200
-    assert operator.post("/monitors/SIM-MON-04/control", data={**headers, "action": "acquire"}).status_code == 200
+    assert operator.post("/monitors/SIM-MON-04/control", data={**headers, "action": "acquire", "command_id": str(uuid4())}).status_code == 200
     assert operator.post("/monitors/SIM-MON-04/control",
-                         data={**headers, "action": "interval", "interval": "9"}).status_code == 200
+                         data={**headers, "action": "interval", "command_id": str(uuid4()), "interval": "9"}).status_code == 200
     details = operator.get("/device-network?node=monitor:SIM-MON-04").text
     assert "Active authenticated viewers</dt><dd>operator" in details
     assert "Active controller</dt><dd>operator" in details

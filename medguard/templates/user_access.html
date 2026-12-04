@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% from "components.html" import badge %}
+{% from "access_rows.html" import timeline %}
+{% block title %}User Access{% endblock %}
+{% block content %}
+<div class="page-header"><h1>User Access</h1><a class="quiet action" href="{{ url_for('access.history') }}">Access History</a></div>
+<p class="muted">Signed in as {{ g.account.username }} · {{ roles[g.account.role] }} · Snapshot {{ now|utc_time }} UTC</p>
+<form class="filters records" method="get"><label>Session status<select name="state">
+  <option value="">All sessions</option><option value="active" {% if state == 'active' %}selected{% endif %}>Active</option>
+  <option value="expired" {% if state == 'expired' %}selected{% endif %}>Expired</option>
+</select></label><button class="quiet">Refresh sessions</button></form>
+<div class="table-wrap" tabindex="0" role="region" aria-label="Authenticated user sessions">
+<table><thead><tr><th scope="col">Authenticated user</th><th scope="col">Assigned role</th><th scope="col">Session status</th>
+<th scope="col">Viewing</th><th scope="col">Controlling</th><th scope="col">Started · UTC</th><th scope="col">Last activity · UTC</th>
+<th scope="col">Session expiry · UTC</th>{% if g.account.role == 'administrator' %}<th scope="col">Actions</th>{% endif %}</tr></thead><tbody>
+{% for item, viewing, controlling in rows %}
+  {% set active = item.expires_at > now %}
+  <tr><th scope="row">{{ item.account.username }}</th><td>{{ roles[item.account.role] }}</td>
+    <td>{{ badge('Active', 'verified') if active else badge('Expired', 'pending') }}</td><td>{{ viewing|join(', ') or '—' }}</td><td>{{ controlling|join(', ') or '—' }}</td>
+    <td>{{ item.started_at|utc_time if item.started_at is not none else 'Not recorded' }}</td>
+    <td>{{ item.last_activity_at|utc_time if item.last_activity_at is not none else 'Not recorded' }}</td>
+    <td>{{ item.expires_at|utc_time }}{% if active and item.expires_at - now < 300 %}<br>{{ badge('Expiring soon') }}{% endif %}</td>
+    {% if g.account.role == 'administrator' %}
+    <td>{% if active and item.public_id and item.public_id != current_id %}
+      <details><summary>Revoke session</summary>
+      <form class="inventory-form access-revoke" method="post" action="{{ url_for('access.revoke', public_id=item.public_id) }}">
+        <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+        <label>Justification<textarea name="justification" minlength="12" maxlength="500" required></textarea></label>
+        <label><span><input type="checkbox" name="confirm" value="yes" required> Confirm session revocation</span></label>
+        <div><button class="quiet">Revoke session</button></div>
+      </form></details>{% else %}—{% endif %}</td>
+    {% endif %}
+  </tr>
+{% else %}<tr><td colspan="{{ 9 if g.account.role == 'administrator' else 8 }}">No matching sessions.</td></tr>{% endfor %}
+</tbody></table></div>
+{% if page.pages > 1 %}<nav class="pagination" aria-label="Session pages">
+{% if page.has_prev %}<a href="{{ url_for('access.dashboard', page=page.prev_num, state=state) }}">Previous</a>{% endif %}
+<span>Page {{ page.page }} of {{ page.pages }}</span>
+{% if page.has_next %}<a href="{{ url_for('access.dashboard', page=page.next_num, state=state) }}">Next</a>{% endif %}
+</nav>{% endif %}
+<section class="chart-section"><h2>Recent actions</h2>{{ timeline(recent) }}</section>
+<section class="chart-section"><h2>Access denied events</h2>{{ timeline(denied) }}</section>
+{% endblock %}

@@ -16,6 +16,9 @@
     <div><dt>Device status</dt><dd id="monitor-state">{{ state.state|capitalize }}</dd></div>
     <div><dt>Transmission state</dt><dd id="transmission-state">{{ state.transmission }}</dd></div>
   </dl>
+  <p id="monitor-rejection" class="error" role="status" {% if not state.rejection %}hidden{% endif %}>
+    {% if state.rejection %}{{ state.rejection }} · {% if state.verified_at is not none %}Last verified {{ state.verified_at|age }}{% else %}No verified observation available{% endif %}{% endif %}
+  </p>
   <section aria-labelledby="control-title" class="chart-section">
     <div class="section-heading"><h2 id="control-title">Monitor access</h2><span id="monitor-mode">{{ 'Controls available' if can_control else 'View only' }}</span></div>
     <dl class="monitor-meta">
@@ -26,7 +29,9 @@
     <div class="action-row">
       <button class="primary" data-command="acquire">Take control</button>
       <button class="quiet" data-command="release" disabled>Release control</button>
-      {% if g.account.role == 'administrator' %}<button class="quiet" data-command="revoke" disabled>Revoke lease</button>{% endif %}
+      {% if g.account.role == 'administrator' %}
+      <label>Revocation justification <input id="monitor-justification" maxlength="500" placeholder="12 characters minimum"></label>
+      <button class="quiet" data-command="revoke" disabled>Revoke lease</button>{% endif %}
     </div>
     <div class="action-row">
       <button class="quiet" data-command="start" disabled>Start</button>

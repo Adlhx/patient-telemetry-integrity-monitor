@@ -101,6 +101,8 @@ def inspect_message(payload: bytes, exchange: Exchange, now: int) -> tuple[str, 
     try:
         segments = payload.decode("ascii").split("\r")
         header = segments[0].split("|")
+        if len(header) >= 3 and header[0] == "MSH":
+            exchange.claimed_sender = header[2]
         if len(header) >= 10 and re.fullmatch(r"[0-9a-f]{20}", header[9]):
             wire_id = header[9]
         if len(segments) != 11 or not payload.endswith(b"\r") or len(header) != 12:

@@ -1,0 +1,13 @@
+{% macro timeline(rows) %}
+<ul class="audit-list">
+{% for row in rows %}
+<li><time>{{ row.stamp|utc_time }} UTC</time> · {{ row.username or 'Unidentified/System' }} ·
+  <strong>{{ row.action|replace('.', ' · ')|replace('_', ' ') }}</strong>
+  {% if row.device %} · {{ row.device }}{% endif %}
+  {% if row.details %}<details class="access-details"><summary>Recorded details</summary>
+    <dl>{% for name, value in row.details.items() if value is not none %}
+    <dt>{{ name|replace('_', ' ')|capitalize }}</dt><dd>{{ value }}</dd>{% endfor %}</dl></details>{% endif %}
+</li>
+{% else %}<li>No records match this view.</li>{% endfor %}
+</ul>
+{% endmacro %}

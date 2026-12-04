@@ -1,8 +1,10 @@
+from time import time
+
 from flask import Flask, g, render_template, request
 from sqlalchemy.exc import OperationalError
 from werkzeug.exceptions import HTTPException, InternalServerError, ServiceUnavailable
 
-from .models import db
+from .models import AuditRecord, db
 
 MESSAGES = {
     400: ("Invalid request", "Reload the page and try again."),
@@ -19,6 +21,12 @@ def register_error_handlers(app: Flask) -> None:
     def render_error(error: HTTPException):
         status = error.code or 500
         title, detail = MESSAGES.get(status, ("Request failed", "Check the request and try again."))
+        if status == 403 and getattr(g, "account", None):
+            actor_id = g.account.id
+            db.session.rollback()
+            db.session.add(AuditRecord(actor_id=actor_id, action="auth.access_denied", occurred_at=int(time()),
+                                       details={"endpoint": request.endpoint, "method": request.method}))
+            db.session.commit()
         response = error.get_response()
         if request.path.startswith("/fhir/"):
             response.content_type = "application/fhir+json"

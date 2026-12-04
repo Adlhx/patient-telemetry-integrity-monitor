@@ -92,6 +92,14 @@ Submit findings, cause, recommended corrective action and resolution notes for a
 
 The Incident Detail page shows verification decisions, available comparison evidence, and monitor-session records within 15 minutes of related device events. A documented lab operator is identified as the operator of that fixture, and a nearby session is listed only as context for the investigator. Investigation history records successful operations and blocked workflow actions with the authenticated actor and timestamp. Evidence hashes cover the stored snapshot or text attachment.
 
+## User access, safeguards and quarantine
+
+**User Access** shows active or expired sign-ins, roles, start and last activity times, the expiry time, and monitors associated with each live session. Viewing and control require the existing recent heartbeat and exclusive lease. Last activity is the latest authenticated application request. Older sessions may have no recorded start or activity time. Administrators, security analysts, investigators and read-only auditors can inspect session and access history. Only administrators can revoke another sign-in. Revocation requires confirmation and a justification, ends the sign-in, and releases its monitor leases.
+
+**Access History** combines authentication, monitor activity, denied actions, configuration, simulation, investigation and quarantine audit records. Query it by username or category. Administrators must justify changes to existing monitor inventory, destructive inventory operations, and revocation of sessions or leases. Monitor reset requires confirmation. The server deduplicates repeated monitor and lab submissions using their command identifiers, scoped to the authenticated login. Deliberate new commands get new identifiers.
+
+**Quarantined messages** lists rejected deliveries with protocol, source, message ID, reason and UTC time. Investigators, administrators and security analysts can inspect and annotate records. Auditors have read-only access. The review page only displays stored metadata and available synthetic fixture comparisons. Recovery requires a new authenticated delivery through the receiver; the original quarantine record remains. The overview and monitor show the last verified value and its age when a newer delivery is rejected. An identifiable but unauthenticated device claim is explicitly labelled.
+
 ## Docker Compose
 
 The lab uses a dedicated Docker bridge and publishes HTTP (8000) and MLLP (2575) on host loopback. The database lives in the `lab-data` volume. After filling in `.env`:
@@ -105,7 +113,7 @@ Compose starts both receivers and the monitor worker. Use the local browser and 
 
 ## Verification and project layout
 
-All 49 tests passed, including the case workflow, migration backfill, both telemetry protocols and all 12 fixture scenarios on each protocol. A local HTTP smoke test followed a detected modification through evidence capture, independent approval and closure. Phase 3 socket tests still exercise real TCP and HTTP on ephemeral loopback ports. The suite needs loopback socket permission.
+All 53 tests passed, including session authorisation, duplicate commands, quarantine isolation, and the earlier protocol and investigation workflows. A local HTTP smoke test verified a live monitor lease, deduplicated send, retained verified reading and audited quarantine annotation. Phase 3 socket tests still exercise real TCP and HTTP on ephemeral loopback ports. The suite needs loopback socket permission.
 
 ```sh
 python -m pytest -q

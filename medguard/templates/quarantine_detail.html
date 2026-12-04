@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% from "components.html" import badge %}
+{% block title %}Quarantine record {{ event.id }}{% endblock %}
+{% block content %}
+{% set message = event.transmission %}
+<div class="page-header"><h1>Quarantine record #{{ event.id }}</h1>
+<a class="quiet action" href="{{ url_for('quarantine.index') }}">All quarantined messages</a></div>
+<dl class="monitor-meta">
+  <div><dt>Message ID</dt><dd>{{ message.message_id or 'Unavailable' }}</dd></div>
+  <div><dt>Protocol</dt><dd>{{ message.protocol }}</dd></div>
+  <div><dt>Source</dt><dd>{{ message.source or 'Unavailable' }}</dd></div>
+  <div><dt>Authenticated sender</dt><dd>{{ message.sender or 'Unauthenticated' }}</dd></div>
+  {% if not message.sender and message.claimed_sender %}<div><dt>Unverified sender claim</dt><dd>{{ message.claimed_sender }}</dd></div>{% endif %}
+  <div><dt>Rejection reason</dt><dd>{{ badge(reason, 'rejected') }}</dd></div>
+  <div><dt>Recorded · UTC</dt><dd>{{ event.recorded_at|utc_time }}</dd></div>
+</dl>
+<p class="muted">Recovery requires a new authenticated message. Annotations record findings for this rejected delivery.</p>
+<div class="action-row">
+  <a class="quiet action" href="{{ url_for('views.transmission_detail', entry_id=message.id) }}">Transmission detail</a>
+  {% if security and can_annotate %}<a class="quiet action" href="{{ url_for('cases.create', event_id=security.id) }}">Open investigation</a>{% endif %}
+</div>
+{% if comparison %}
+<details><summary>Retained lab fixture</summary>
+  <div class="comparison-grid">
+    <div><h3>Trusted original</h3><pre class="resource-preview">{{ comparison.original|tojson(indent=2) }}</pre></div>
+    <div><h3>Received fixture</h3><pre class="resource-preview">{{ comparison.received|tojson(indent=2) }}</pre></div>
+  </div>
+</details>
+{% endif %}
+<section class="chart-section"><h2>Investigator annotations</h2>
+{% for note in notes %}
+  <p class="muted">{{ note.actor.username }} · {{ note.recorded_at|utc_time }} UTC</p><p class="case-text">{{ note.text }}</p>
+{% else %}<p>No annotations recorded.</p>{% endfor %}
+{% if can_annotate %}
+<form class="inventory-form" method="post" action="{{ url_for('quarantine.annotate', event_id=event.id) }}">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  <label>Annotation<textarea name="note" minlength="12" maxlength="2000" required></textarea></label>
+  <div><button class="primary">Save annotation</button></div>
+</form>
+{% endif %}
+</section>
+{% endblock %}

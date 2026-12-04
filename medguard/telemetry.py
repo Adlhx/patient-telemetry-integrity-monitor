@@ -138,6 +138,7 @@ def fhir_response(body: dict, status: int) -> Response:
 def ingest(headers, raw: bytes, now: int, exchange: Exchange, *, verification_time: int | None = None):
     """Verify and persist within the caller's SQLite write transaction."""
     sender = headers.get("X-MedGuard-Sender", "")
+    exchange.claimed_sender = sender
     supplied = headers.get("X-MedGuard-Signature", "")
     version = headers.get("X-MedGuard-Version", "1")
     authenticated_sender = None
@@ -208,7 +209,8 @@ def receive() -> Response:
     now = int(time())
     port = request.environ.get("REMOTE_PORT")
     source = f"{request.remote_addr or 'Local client'}{f':{port}' if port else ''}"
-    exchange = Exchange("FHIR", f"POST {ENDPOINT}", source, request.host + ENDPOINT, perf_counter_ns())
+    exchange = Exchange("FHIR", f"POST {ENDPOINT}", source, request.host + ENDPOINT, perf_counter_ns(),
+                        claimed_sender=request.headers.get("X-MedGuard-Sender"))
     try:
         raw = request.get_data()
     except RequestEntityTooLarge:

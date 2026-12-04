@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% from "access_rows.html" import timeline %}
+{% block title %}Access History{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Access History</h1><a class="quiet action" href="{{ url_for('access.dashboard') }}">User Access</a></div>
+<form class="filters records" method="get">
+  <label>Username<input name="user" maxlength="64" value="{{ username }}"></label>
+  <label>Category<select name="category"><option value="">All</option>
+    {% for code, label in categories.items() %}<option value="{{ code }}" {% if category == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select></label>
+  <button class="primary">Apply filters</button>
+</form>
+{{ timeline(rows) }}
+{% if page > 1 or has_next %}<nav class="pagination" aria-label="History pages">
+{% if page > 1 %}<a href="{{ url_for('access.history', page=page-1, user=username, category=category) }}">Previous</a>{% endif %}
+<span>Page {{ page }}</span>
+{% if has_next %}<a href="{{ url_for('access.history', page=page+1, user=username, category=category) }}">Next</a>{% endif %}
+</nav>{% endif %}
+{% endblock %}

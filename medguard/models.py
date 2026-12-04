@@ -18,12 +18,18 @@ class LoginSession(db.Model):
     token_digest: Mapped[str] = mapped_column(db.String(64), primary_key=True)
     account_id: Mapped[int] = mapped_column(db.ForeignKey("account.id"), index=True)
     expires_at: Mapped[int] = mapped_column(index=True)
+    public_id: Mapped[str | None] = mapped_column(db.String(36))
+    account: Mapped[Account] = relationship()
+    __table_args__ = (db.UniqueConstraint("public_id", name="uq_login_session_public_id"),)
+    started_at: Mapped[int | None]
+    last_activity_at: Mapped[int | None]
 
 
 class Transmission(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
     received_at: Mapped[int] = mapped_column(index=True)
     sender: Mapped[str | None] = mapped_column(db.String(32))
+    claimed_sender: Mapped[str | None] = mapped_column(db.String(32), index=True)
     outcome: Mapped[str] = mapped_column(db.String(40))
     protocol: Mapped[str] = mapped_column(db.String(12), server_default="FHIR")
     message_id: Mapped[str | None] = mapped_column(db.String(36))
@@ -75,6 +81,7 @@ class VirtualDevice(db.Model):
 class IntegrityEvent(db.Model):
     id: Mapped[int] = mapped_column(primary_key=True)
     transmission_id: Mapped[int] = mapped_column(db.ForeignKey("transmission.id"), unique=True)
+    transmission: Mapped[Transmission] = relationship()
     reason: Mapped[str] = mapped_column(db.String(40))
     recorded_at: Mapped[int]
 
@@ -102,6 +109,7 @@ class AuditRecord(db.Model):
     actor_id: Mapped[int | None] = mapped_column(db.ForeignKey("account.id"))
     actor: Mapped[Account | None] = relationship()
     action: Mapped[str] = mapped_column(db.String(64))
+    details: Mapped[dict | None] = mapped_column(db.JSON)
     occurred_at: Mapped[int] = mapped_column(index=True)
 
 
@@ -236,3 +244,21 @@ class CaseActivity(db.Model):
     action: Mapped[str] = mapped_column(db.String(40))
     text: Mapped[str] = mapped_column(db.Text)
     occurred_at: Mapped[int]
+
+
+class CommandReceipt(db.Model):
+    login_digest: Mapped[str] = mapped_column(
+        db.ForeignKey("login_session.token_digest", ondelete="CASCADE"), primary_key=True,
+    )
+    command_id: Mapped[str] = mapped_column(db.String(36), primary_key=True)
+    fingerprint: Mapped[str] = mapped_column(db.String(64))
+    result_id: Mapped[int | None]
+
+
+class QuarantineNote(db.Model):
+    id: Mapped[int] = mapped_column(primary_key=True)
+    event_id: Mapped[int] = mapped_column(db.ForeignKey("integrity_event.id"), index=True)
+    actor_id: Mapped[int] = mapped_column(db.ForeignKey("account.id"))
+    actor: Mapped[Account] = relationship()
+    text: Mapped[str] = mapped_column(db.Text)
+    recorded_at: Mapped[int]

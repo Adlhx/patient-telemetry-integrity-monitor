@@ -1,3 +1,4 @@
+from uuid import uuid4
 from datetime import UTC, datetime
 from hashlib import sha256
 from io import BytesIO
@@ -65,7 +66,7 @@ def account_id(app, name):
 def fixture(client, protocol, scenario):
     client.get("/tamper-lab")
     assert client.post("/tamper-lab", data={
-        "csrf": csrf(client), "monitor": "SIM-MON-04", "protocol": protocol, "scenario": scenario, "confirm": "yes",
+        "csrf": csrf(client), "monitor": "SIM-MON-04", "protocol": protocol, "scenario": scenario, "command_id": str(uuid4()), "confirm": "yes",
     }).status_code == 303
 
 

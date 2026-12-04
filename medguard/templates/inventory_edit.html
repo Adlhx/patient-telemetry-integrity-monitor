@@ -18,6 +18,9 @@
   <label>Interval in seconds<input type="number" name="interval_seconds" min="1" max="300" value="{{ item.interval_seconds if item else 5 }}" required></label>
   <label>Reproducibility seed<input type="number" name="seed" min="0" max="2147483647" value="{{ item.seed if item else 1 }}" required></label>
   {% endif %}
+  {% if kind == 'device' and item %}
+  <label>Justification<textarea name="justification" minlength="12" maxlength="500" required></textarea></label>
+  {% endif %}
   <div><button class="primary" name="action" value="save">Save</button> <a class="quiet action" href="{{ url_for('views.hospital') }}">Cancel</a></div>
 </form>
 {% if item %}
@@ -26,6 +29,7 @@
   <form class="inventory-form" method="post">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     <label><span><input type="checkbox" name="confirm" value="yes" required> Confirm removal of {{ item.code }}</span></label>
+    <label>Justification<textarea name="justification" minlength="12" maxlength="500" required></textarea></label>
     <div><button class="quiet" name="action" value="delete">{{ 'Archive monitor' if kind == 'device' else 'Delete record' }}</button></div>
   </form>
 </details>

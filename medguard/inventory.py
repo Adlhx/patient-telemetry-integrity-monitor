@@ -6,9 +6,10 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, request
 from sqlalchemy.exc import IntegrityError
 
 from .auth import check_csrf, require_account
-from .models import AuditRecord, SyntheticPatient, VirtualDevice, Ward, db
+from .models import SyntheticPatient, VirtualDevice, Ward, db
 from .monitor_access import event, expire_sessions, live_lease
 from .navigation import MANAGEMENT
+from .safeguards import audit, justification
 from .simulator import begin_write
 
 inventory = Blueprint("inventory", __name__)
@@ -47,6 +48,7 @@ def edit(kind, code):
             abort(400)
         now = int(time())
         before = None
+        reason = None
         try:
             if kind == "device" and not adding:
                 expire_sessions(now)
@@ -55,6 +57,7 @@ def edit(kind, code):
             if action == "delete":
                 if request.form.get("confirm") != "yes":
                     raise ValueError("Confirm the removal before continuing.")
+                reason = justification()
                 if kind == "device":
                     item.archived = True
                     item.state, item.next_sample_at = "stopped", None
@@ -91,16 +94,17 @@ def edit(kind, code):
                     if interval is None or not 1 <= interval <= 300 or seed is None or not 0 <= seed <= 2**31 - 1:
                         raise ValueError("Use a 1–300 second interval and a seed between 0 and 2147483647.")
                     if not adding:
+                        reason = justification()
                         before = {"patient": item.patient_code, "interval": item.interval_seconds, "seed": item.seed}
                     if not adding and (item.patient_code != patient_code or item.seed != seed):
                         item.run += 1
                         item.sample_index = 0
                     item.patient_code, item.interval_seconds, item.seed = patient_code, interval, seed
             operation = "created" if adding else "removed" if action == "delete" else "updated"
-            db.session.add(AuditRecord(actor_id=g.account.id, action=f"inventory.{kind}.{operation}", occurred_at=now))
+            audit(f"inventory.{kind}.{operation}", g.account.id, now, target=item.code, justification=reason)
             if kind == "device":
                 event(item, g.account.id, "configuration", f"monitor_{operation}", now, {
-                    "before": before,
+                    "before": before, "justification": reason,
                     "after": {"patient": item.patient_code, "interval": item.interval_seconds, "seed": item.seed},
                 })
             db.session.commit()

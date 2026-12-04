@@ -12,7 +12,7 @@ from .models import (
     VerifiedObservation, VirtualDevice, Ward, db,
 )
 from .navigation import AUDIT, MANAGEMENT, PLANNED, SECURITY, navigation_context
-from .monitor_views import latest_verified
+from .monitor_views import latest_transmission, latest_verified, rejection_notice
 from .telemetry import reading_values
 from .transmission import OUTCOMES
 
@@ -47,6 +47,7 @@ def overview():
     ).all()
     monitors = {device.code: (ward, patient) for device, ward, patient in inventory}
     latest = {device.code: latest_verified(device) for device, _, _ in inventory}
+    rejected = {device.code: rejection_notice(latest_transmission(device)) for device, _, _ in inventory}
     generated = {device.code: db.session.scalar(db.select(GeneratedReading).filter_by(
         device_code=device.code, run=device.run,
     ).order_by(GeneratedReading.id.desc()).limit(1)) for device, _, _ in inventory}
@@ -62,7 +63,7 @@ def overview():
             ).order_by(VerifiedObservation.sequence.desc()).limit(24)
         ).all()
     return render_template(
-        "overview.html", monitors=monitors, latest=latest, generated=generated, selected=selected,
+        "overview.html", monitors=monitors, latest=latest, generated=generated, rejected=rejected, selected=selected,
         reading_values=reading_values, chart_points=[
             [datetime.fromtimestamp(row.sent_at, UTC).strftime("%d %b %H:%M:%S"),
              reading_values(row.resource)["heart_rate"]] for row in reversed(readings)
@@ -119,7 +120,9 @@ def transmission_detail(entry_id: int):
     if entry.message_id and entry.outcome == "verified":
         accepted = db.session.get(VerifiedObservation, entry.message_id)
     security_event = db.session.scalar(db.select(SecurityEvent).filter_by(transmission_id=entry.id))
+    integrity_event = db.session.scalar(db.select(IntegrityEvent).filter_by(transmission_id=entry.id))
     return render_template("transmission_detail.html", entry=entry, outcome=OUTCOMES[entry.outcome], security_event=security_event,
+                           integrity_event=integrity_event,
                            resource=json.dumps(accepted.resource, indent=2) if accepted else None)
 
 
