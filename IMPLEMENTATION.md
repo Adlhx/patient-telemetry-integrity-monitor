@@ -30,8 +30,17 @@
 - [x] Live Transmission Monitor with source, destination, protocol, duration, decision and request/response summaries.
 - [x] Socket-level HTTP and MLLP tests covering accepted, altered, unauthenticated, stale and replayed submissions.
 
+## Phase 4 · Device network and tamper simulation
+
+- [x] Interactive topology with ward, device and service nodes, heartbeat and delivery evidence, and per-node details.
+- [x] Authenticated viewers, controllers, session activity and configuration changes on monitor nodes.
+- [x] Isolated fixture gateway with twelve fixed scenarios for each protocol.
+- [x] Retained trusted, transmitted and received data with receiver outcomes and separate drop accounting.
+- [x] Automated coverage for every scenario on both protocols, topology evidence and permissions.
+
 ## Later modules
-- [ ] Interactive device network and dedicated live telemetry stream.
+
+- [ ] Dedicated live telemetry stream.
+- [ ] Automated scenario suite interface and results analytics.
 - [ ] Incident management, investigations, evidence and quarantine review.
-- [ ] Tamper simulation controls, automated scenario interface and results analytics.
 - [ ] CSV/PDF reports, configuration UI and methodology pages.

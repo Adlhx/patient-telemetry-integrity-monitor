@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block title %}Device network{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='network.js') }}" defer></script>{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Device network</h1>{% if show_lab %}<a class="primary action" href="{{ url_for('tamper.lab') }}">Open tamper lab</a>{% endif %}</div>
+<div id="network-content">
+  <p class="muted">Evidence snapshot · {{ observed_at|utc_time }} UTC</p>
+  <div class="network-scroll" tabindex="0" role="region" aria-label="Scrollable device topology">
+    <svg class="network-svg" viewBox="0 0 1340 {{ height }}" width="1340" height="{{ height }}" aria-label="Device and service topology">
+      <defs>
+        <marker id="network-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M 0 0 L 10 5 L 0 10 z" fill="#52647c"/></marker>
+      </defs>
+      {% for edge in edges %}
+        {% set source = nodes[edge.source] %}{% set target = nodes[edge.target] %}
+        <path class="network-edge {{ 'edge-event' if edge.controlled else 'edge-drop' if edge.dropped else '' }} {{ 'edge-selected' if selected in (edge.source, edge.target) else '' }}"
+          d="M {{ source.x + 165 }} {{ source.y + 25 }} C {{ source.x + 177 }} {{ source.y + 25 }}, {{ target.x - 13 }} {{ target.y + 25 }}, {{ target.x - 3 }} {{ target.y + 25 }}" marker-end="url(#network-arrow)">
+          <title>{{ source.title }} → {{ target.title }} · {{ edge.protocol }} · {{ edge.status }} · {{ edge.count if edge.count is not none else 'N/A' }} messages · {{ edge.last.received_at|utc_time if edge.last else 'No last message' }} · {{ edge.outcome }} · {{ edge.controlled }} controlled rejection(s)</title>
+        </path>
+      {% endfor %}
+      {% for key, item in nodes.items() %}
+      <a href="{{ item.href }}" {% if selected == key %}aria-current="true"{% endif %} aria-label="{{ item.title }}, {{ item.state }}">
+        <title>{{ item.title }} · {{ item.state }}</title>
+        <g transform="translate({{ item.x }} {{ item.y }})">
+          <rect width="165" height="50" rx="7"/>
+          <text x="10" y="19">{{ item.title|truncate(23, true, '…') }}</text>
+          <text class="network-state" x="10" y="37">{{ item.state|truncate(26, true, '…') }}</text>
+        </g>
+      </a>
+      {% endfor %}
+    </svg>
+  </div>
+  <section class="chart-section" aria-labelledby="network-node">
+    <div class="section-heading"><h2 id="network-node">{{ node.title }}</h2><span>{{ node.state }}</span></div>
+    {% if node.detail %}<p class="muted">{{ node.detail }}</p>{% endif %}
+    {% set fields, history, configuration, transmissions, runs, links = data %}
+    {% if fields %}<dl class="monitor-meta">
+      {% for label, value in fields %}<div><dt>{{ label }}</dt><dd>{{ value|utc_time if label == 'Latest generated' and value else value if value is not none else '—' }}</dd></div>{% endfor %}
+    </dl>{% endif %}
+    {% for label, href in links %}<a class="quiet action" href="{{ href }}">{{ label }}</a>{% endfor %}
+    <div class="table-wrap records" tabindex="0" role="region" aria-label="Connections for {{ node.title }}">
+    <table>
+    <thead><tr><th scope="col">Source</th><th scope="col">Destination</th><th scope="col">Protocol</th><th scope="col">Connection evidence</th><th scope="col">Last message · UTC</th><th scope="col">Messages</th><th scope="col">Last decision</th><th scope="col">Controlled events</th></tr></thead>
+    <tbody>
+    {% for edge in edges if selected in (edge.source, edge.target) %}
+    <tr><th scope="row">{{ nodes[edge.source].title }}</th><td>{{ nodes[edge.target].title }}</td><td>{{ edge.protocol }}</td>
+    <td>{{ edge.status }}</td><td>{{ edge.last.received_at|utc_time if edge.last else '—' }}</td><td>{{ edge.count if edge.count is not none else '—' }}</td>
+    <td>{{ edge.outcome }}</td><td>{{ edge.controlled }} rejected{% if edge.dropped %} · {{ edge.dropped }} dropped{% endif %}</td></tr>
+    {% else %}<tr><td colspan="8">No connections recorded for this node.</td></tr>{% endfor %}
+    </tbody></table></div>
+    {% if node.device %}
+    <h3>User session activity</h3>
+    <ul class="audit-list">{% for item in history if item.kind != 'configuration' %}
+    <li>{{ item.occurred_at|utc_time }} · {{ item.account.username }} · {{ item.action|replace('_', ' ') }}</li>
+    {% else %}<li>No recent session activity.</li>{% endfor %}</ul>
+    <h3>Recent configuration changes</h3>
+    <ul class="audit-list">{% for item in configuration %}
+    <li>{{ item.occurred_at|utc_time }} · {{ item.account.username }} · {{ item.action|replace('_', ' ') }}
+    {% if item.details %}<dl class="monitor-meta">
+      {% for name, value in item.details.get('after', {}).items() %}
+      <div><dt>{{ name|capitalize }}</dt><dd>{% if item.details.get('before') and name in item.details.before %}{{ item.details.before[name] }} → {% endif %}{{ value }}</dd></div>
+      {% endfor %}
+    </dl>{% endif %}</li>
+    {% else %}<li>No recorded configuration changes.</li>{% endfor %}</ul>
+    {% endif %}
+    {% if runs %}<h3>Recent controlled scenarios</h3><ul class="audit-list">
+      {% for run in runs %}<li>{{ run.created_at|utc_time }} · {{ run.protocol }} ·
+      {% if show_lab %}<a href="{{ url_for('tamper.result', run_id=run.id) }}">{{ scenarios[run.scenario] }}</a>{% else %}{{ scenarios[run.scenario] }}{% endif %}
+      · {{ run.attempts|map(attribute='outcome')|join(', ') }}</li>{% endfor %}
+    </ul>{% endif %}
+    {% if transmissions %}<h3>Recent transmission events</h3><ul class="audit-list">
+      {% for event in transmissions %}<li>{{ event.received_at|utc_time }} · <a href="{{ url_for('views.transmission_detail', entry_id=event.id) }}">{{ event.protocol }} #{{ event.id }}</a> · {{ outcomes[event.outcome] }}</li>{% endfor %}
+    </ul>{% endif %}
+    {% if not runs and not transmissions and not node.device %}<p class="muted">No recent events available.</p>{% endif %}
+  </section>
+</div>
+{% endblock %}

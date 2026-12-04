@@ -158,10 +158,13 @@ def control(code):
             interval = request.form.get("interval", type=int)
             if interval is None or not 1 <= interval <= 300:
                 abort(400)
+            previous_interval = device.interval_seconds
             device.interval_seconds = interval
             if device.state == "running":
                 device.next_sample_at = now + interval
-        if action not in {"acquire", "send"}:
+            event(device, actor.account_id, "configuration", "interval_updated", now,
+                  {"before": {"interval": previous_interval}, "after": {"interval": interval}})
+        if action not in {"acquire", "send", "interval"}:
             event(device, actor.account_id, "control", action, now)
 
     db.session.commit()

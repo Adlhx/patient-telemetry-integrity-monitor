@@ -14,7 +14,7 @@ from flask import Flask, current_app
 from flask.cli import with_appcontext
 
 from .models import db
-from .simulator import begin_write, synthetic_values
+from .simulator import begin_write, mark_service, synthetic_values
 from .telemetry import CODES, standard_panel, valid_values
 from .transmission import Exchange, OUTCOMES, accept, device_key, metadata, record, registered_device
 
@@ -147,7 +147,21 @@ class Receiver(socketserver.TCPServer):
 
     def __init__(self, app: Flask, bind: str, port: int):
         self.app = app
+        self.next_pulse = 0
         super().__init__((bind, port), Handler)
+
+
+    def serve_forever(self, poll_interval=0.5):
+        self.service_actions()
+        super().serve_forever(poll_interval)
+
+    def service_actions(self):
+        stamp = int(time())
+        if stamp >= self.next_pulse:
+            self.next_pulse = stamp + 3
+            with self.app.app_context():
+                mark_service("mllp-receiver", stamp)
+                db.session.commit()
 
 
 class Handler(socketserver.BaseRequestHandler):

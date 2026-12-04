@@ -22,7 +22,7 @@ GROUPS = {
         "overview": Page("Overview", "views.overview"),
         "hospital": Page("Virtual hospital", "views.hospital"),
         "monitors": Page("Synthetic monitors", "views.monitors"),
-        "network": Page("Device network"),
+        "network": Page("Device network", "network.view"),
         "live": Page("Live telemetry"),
     },
     "Integrations": {
@@ -40,7 +40,7 @@ GROUPS = {
         "audit": Page("Audit log", "views.audit", AUDIT),
     },
     "Research": {
-        "tamper": Page("Tamper simulation lab", roles=LAB),
+        "tamper": Page("Tamper simulation lab", "tamper.lab", LAB),
         "scenarios": Page("Automated test scenarios", roles=LAB),
         "analytics": Page("Results and analytics", roles=SECURITY),
         "reports": Page("PDF and CSV reports", roles=SECURITY),

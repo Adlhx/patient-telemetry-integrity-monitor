@@ -30,6 +30,7 @@ class Transmission(db.Model):
     processing_us: Mapped[int | None]
     request_summary: Mapped[str | None] = mapped_column(db.String(80))
     response_summary: Mapped[str | None] = mapped_column(db.String(80))
+    simulation_id: Mapped[int | None] = mapped_column(db.ForeignKey("simulation_run.id", name="fk_transmission_simulation"), index=True)
 
 
 class VerifiedObservation(db.Model):
@@ -145,4 +146,20 @@ class MonitorAccessEvent(db.Model):
     account: Mapped[Account] = relationship()
     kind: Mapped[str] = mapped_column(db.String(12))
     action: Mapped[str] = mapped_column(db.String(40))
+    details: Mapped[dict | None] = mapped_column(db.JSON)
     occurred_at: Mapped[int] = mapped_column(index=True)
+
+
+class SimulationRun(db.Model):
+    id: Mapped[int] = mapped_column(primary_key=True)
+    operator_id: Mapped[int] = mapped_column(db.ForeignKey("account.id"))
+    device_code: Mapped[str] = mapped_column(db.ForeignKey("virtual_device.code"), index=True)
+    protocol: Mapped[str] = mapped_column(db.String(12))
+    scenario: Mapped[str] = mapped_column(db.String(32))
+    created_at: Mapped[int] = mapped_column(index=True)
+    attempts: Mapped[list] = mapped_column(db.JSON)
+
+
+class ServicePulse(db.Model):
+    name: Mapped[str] = mapped_column(db.String(32), primary_key=True)
+    observed_at: Mapped[int]

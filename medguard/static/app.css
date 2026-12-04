@@ -182,3 +182,18 @@ button:disabled { cursor: default; opacity: .48; }
 .notice { color: var(--teal); }
 
 .resource-preview { overflow: auto; max-height: 460px; padding: 14px; background: var(--paper); }
+
+.network-scroll { overflow-x: auto; margin-top: 24px; border-block: 1px solid var(--line); }
+.network-svg { display: block; max-width: none; }
+.network-svg a rect { fill: var(--paper); stroke: #aebdce; }
+.network-svg a:hover rect, .network-svg a:focus rect, .network-svg a[aria-current] rect { fill: #eaf1ff; stroke: var(--blue); stroke-width: 2; }
+.network-svg text { fill: var(--text); font-size: 12px; font-weight: 650; }
+.network-svg .network-state { fill: var(--muted); font-size: 10px; font-weight: 500; }
+.network-edge { stroke: #a9b8ca; fill: none; stroke-width: 1.2; }
+.network-edge.edge-selected { stroke-width: 2.2; }
+.network-edge.edge-event { stroke: #b91c1c; stroke-dasharray: 5 4; }
+.network-edge.edge-drop { stroke: #a3520b; stroke-dasharray: 2 3; }
+.fixture-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+@media (max-width: 850px) { .fixture-grid { grid-template-columns: 1fr; } }
+
+#network-node { scroll-margin-top: calc(var(--header) + 70px); }

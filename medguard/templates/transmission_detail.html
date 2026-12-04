@@ -16,6 +16,9 @@
   <dt>Request</dt><dd>{{ entry.request_summary or '—' }}</dd>
   <dt>Response</dt><dd>{{ entry.response_summary or '—' }}</dd>
 </dl>
+{% if entry.simulation_id and g.account.role in ('administrator', 'lab-operator') %}
+<p><a href="{{ url_for('tamper.result', run_id=entry.simulation_id) }}">View trusted fixture comparison</a></p>
+{% endif %}
 {% if resource %}
 <section class="chart-section">
   <h2>Accepted observation</h2>

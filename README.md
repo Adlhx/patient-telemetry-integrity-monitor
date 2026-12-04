@@ -72,6 +72,14 @@ The MLLP sender prints a correlated `ACK AA` and the FHIR sender prints HTTP 201
 
 See the [telemetry profiles](docs/telemetry-profiles.md) for segment fields, exact HMAC inputs, replay rules and response codes.
 
+## Device network and tamper lab
+
+Use **Device network** to inspect the ward assignments, monitors, sender, fixture gateway, receivers, verifier, dashboard and security event store. Select a node to see its connections and recent events. The view refreshes every four seconds while visible. Receiver and scheduler heartbeats indicate recent activity, and connection labels describe recorded delivery evidence. The view makes no encryption or live socket claim.
+
+Administrators and lab operators can open **Tamper simulation lab**, choose a monitor, protocol and scenario, then confirm the run. Results show the retained original fixture, transmitted data, received data, verification decision and receiver action. A dropped fixture creates a gateway event with no receiver decision. The delay scenario advances only the verifier's clock by 121 seconds for that attempt. Replay and reorder scenarios show both delivery decisions.
+
+The fixture gateway uses a separate isolated Python interpreter with an empty environment and a pipe-only fixture interface. Its fixed worker denies audited file and network operations after initialization. The application signs fixtures before the hand-off and retains the signing key in the sender and verifier. The lab calls the same verification functions as the real receivers through an in-process hand-off, so a fixture run does not assert an HTTP or MLLP socket exchange. Phase 3's sender commands continue to use real local HTTP and TCP.
+
 ## Docker Compose
 
 The lab uses a dedicated Docker bridge and publishes HTTP (8000) and MLLP (2575) on host loopback. The database lives in the `lab-data` volume. After filling in `.env`:
@@ -85,7 +93,7 @@ Compose starts both receivers and the monitor worker. Use the local browser and 
 
 ## Verification and project layout
 
-Phase 3 passed 20 automated tests on Python 3.13. End-to-end tests use real TCP and HTTP on ephemeral loopback ports, compare the six stored values, exercise ACK/HTTP failures, and verify that rejected messages cannot enter the accepted store. The suite needs loopback socket permission.
+All 45 tests passed, including all 12 fixture scenarios on both protocols, topology evidence and role checks. A running Flask, MLLP and scheduler stack also passed an HTTP smoke check for receiver heartbeat, normal delivery, rejected modification and a separately recorded drop. Phase 3 socket tests still exercise real TCP and HTTP on ephemeral loopback ports. The suite needs loopback socket permission.
 
 ```sh
 python -m pytest -q

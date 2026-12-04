@@ -7,7 +7,7 @@ from sqlalchemy.exc import IntegrityError
 
 from .auth import check_csrf, require_account
 from .models import AuditRecord, SyntheticPatient, VirtualDevice, Ward, db
-from .monitor_access import expire_sessions, live_lease
+from .monitor_access import event, expire_sessions, live_lease
 from .navigation import MANAGEMENT
 from .simulator import begin_write
 
@@ -46,6 +46,7 @@ def edit(kind, code):
         if action not in {"save", "delete"} or (adding and action != "save"):
             abort(400)
         now = int(time())
+        before = None
         try:
             if kind == "device" and not adding:
                 expire_sessions(now)
@@ -89,12 +90,19 @@ def edit(kind, code):
                     seed = request.form.get("seed", type=int)
                     if interval is None or not 1 <= interval <= 300 or seed is None or not 0 <= seed <= 2**31 - 1:
                         raise ValueError("Use a 1–300 second interval and a seed between 0 and 2147483647.")
+                    if not adding:
+                        before = {"patient": item.patient_code, "interval": item.interval_seconds, "seed": item.seed}
                     if not adding and (item.patient_code != patient_code or item.seed != seed):
                         item.run += 1
                         item.sample_index = 0
                     item.patient_code, item.interval_seconds, item.seed = patient_code, interval, seed
             operation = "created" if adding else "removed" if action == "delete" else "updated"
             db.session.add(AuditRecord(actor_id=g.account.id, action=f"inventory.{kind}.{operation}", occurred_at=now))
+            if kind == "device":
+                event(item, g.account.id, "configuration", f"monitor_{operation}", now, {
+                    "before": before,
+                    "after": {"patient": item.patient_code, "interval": item.interval_seconds, "seed": item.seed},
+                })
             db.session.commit()
         except (ValueError, IntegrityError) as error:
             db.session.rollback()

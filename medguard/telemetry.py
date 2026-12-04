@@ -135,7 +135,7 @@ def fhir_response(body: dict, status: int) -> Response:
     )
 
 
-def ingest(headers, raw: bytes, now: int, exchange: Exchange):
+def ingest(headers, raw: bytes, now: int, exchange: Exchange, *, verification_time: int | None = None):
     """Verify and persist within the caller's SQLite write transaction."""
     sender = headers.get("X-MedGuard-Sender", "")
     supplied = headers.get("X-MedGuard-Signature", "")
@@ -172,7 +172,8 @@ def ingest(headers, raw: bytes, now: int, exchange: Exchange):
                 template = observation(sender, value, sent_at, device.patient_code)
             if resource != template:
                 raise ValueError
-            outcome, stored = accept(message_id, sender, sent_at, sequence, resource, now)
+            outcome, stored = accept(message_id, sender, sent_at, sequence, resource,
+                                     now if verification_time is None else verification_time)
     except (ValueError, TypeError, KeyError, IndexError, RecursionError, OverflowError):
         outcome = "invalid"
 

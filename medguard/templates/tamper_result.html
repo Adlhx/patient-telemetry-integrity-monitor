@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% from "components.html" import badge %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<div class="page-header"><h1>{{ title }}</h1><a class="quiet action" href="{{ url_for('network.view', node='gateway') }}">Device network</a></div>
+<dl class="monitor-meta"><div><dt>Run</dt><dd>#{{ run.id }}</dd></div><div><dt>Monitor</dt><dd>{{ run.device_code }}</dd></div><div><dt>Protocol</dt><dd>{{ run.protocol }}</dd></div></dl>
+<p class="muted">Field differences come from the retained trusted fixture. The integrity check evaluates the authenticated message.</p>
+{% for attempt in run.attempts %}
+<section class="chart-section" aria-labelledby="attempt-{{ loop.index }}">
+  <div class="section-heading"><h2 id="attempt-{{ loop.index }}">Delivery {{ loop.index }}</h2>{{ badge(outcomes[attempt.outcome], 'verified' if attempt.outcome == 'verified' else 'pending' if attempt.outcome == 'dropped' else 'rejected') }}</div>
+  <p>{{ attempt.action }} {% if attempt.response %}<strong>{{ attempt.response }}</strong>{% endif %}</p>
+  {% if attempt.simulated_age %}<p class="muted">Verification used a simulated message age of {{ attempt.simulated_age }} seconds.</p>{% endif %}
+  {% if attempt.changes %}<p>Fixture differences: {{ attempt.changes|join(', ')|replace('_', ' ') }}.</p>{% endif %}
+  <div class="fixture-grid">
+    {% for label, evidence in [('Original trusted fixture', attempt.original), ('Transmitted data', attempt.transmitted), ('Received data', attempt.received)] %}
+    <div><h3>{{ label }}</h3>{% if evidence %}<pre class="resource-preview">{{ evidence|tojson(indent=2) }}</pre>{% else %}<p>No message received.</p>{% endif %}</div>
+    {% endfor %}
+  </div>
+</section>
+{% endfor %}
+<p><a href="{{ url_for('tamper.lab') }}">Back to tamper simulation lab</a></p>
+{% endblock %}

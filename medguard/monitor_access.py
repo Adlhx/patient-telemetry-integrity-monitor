@@ -28,11 +28,11 @@ def visitor(tab_id: str) -> Visitor:
     return Visitor(g.account.id, digest(session["login"]), tab_id, g.account.role)
 
 
-def event(device, account_id: int, kind: str, action: str, now: int) -> None:
+def event(device, account_id: int, kind: str, action: str, now: int, details: dict | None = None) -> None:
     ward_code = db.session.get(SyntheticPatient, device.patient_code).ward_code
     db.session.add(MonitorAccessEvent(
         device_code=device.code, ward_code=ward_code, account_id=account_id, kind=kind,
-        action=action, occurred_at=now,
+        action=action, occurred_at=now, details=details,
     ))
 
 

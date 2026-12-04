@@ -29,6 +29,7 @@ class Exchange:
     started: int
     message_id: str | None = None
     sent_at: int | None = None
+    simulation_id: int | None = None
 
 
 def canonical_id(value: str) -> str:
@@ -75,6 +76,7 @@ def record(exchange: Exchange, outcome: str, sender: str | None, now: int, respo
         message_id=exchange.message_id, sent_at=exchange.sent_at, source=exchange.source,
         destination=exchange.destination, request_summary=exchange.request_summary, response_summary=response,
         processing_us=max(0, (perf_counter_ns() - exchange.started) // 1000),
+        simulation_id=exchange.simulation_id,
     )
     db.session.add(transmission)
     if outcome != "verified":

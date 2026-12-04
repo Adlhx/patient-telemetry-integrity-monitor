@@ -4,8 +4,9 @@ from time import sleep, time
 import click
 from flask.cli import with_appcontext
 from sqlalchemy import text
+from sqlalchemy.dialects.sqlite import insert
 
-from .models import GeneratedReading, VirtualDevice, db
+from .models import GeneratedReading, ServicePulse, VirtualDevice, db
 
 METRICS = {
     "heart_rate": ("Heart rate", "bpm", 62, 92, 1),
@@ -41,12 +42,20 @@ def generate(device: VirtualDevice, now: int) -> GeneratedReading:
     return sample
 
 
+def mark_service(name: str, stamp: int) -> None:
+    statement = insert(ServicePulse).values(name=name, observed_at=stamp)
+    db.session.execute(statement.on_conflict_do_update(
+        index_elements=[ServicePulse.name], set_={"observed_at": stamp},
+    ))
+
+
 def tick(now: int) -> int:
     from .monitor_access import expire_sessions
 
     try:
         begin_write()
         expire_sessions(now)
+        mark_service("monitor-worker", now)
         due = db.session.scalars(db.select(VirtualDevice).where(
             VirtualDevice.archived.is_(False), VirtualDevice.state == "running", VirtualDevice.next_sample_at <= now,
         )).all()

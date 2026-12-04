@@ -32,14 +32,18 @@ def create_app(config: dict | None = None) -> Flask:
     from .inventory import inventory
     from .mllp import receiver_command
     from .monitor_views import monitors
+    from .network import network
     from .simulator import monitor_worker
+    from .tamper import tamper
     from .telemetry import telemetry
     from .views import views
 
     app.register_blueprint(auth)
     app.register_blueprint(telemetry)
+    app.register_blueprint(tamper)
     app.register_blueprint(views)
     app.register_blueprint(monitors)
+    app.register_blueprint(network)
     app.register_blueprint(inventory)
     app.cli.add_command(create_user)
     app.cli.add_command(setup)
