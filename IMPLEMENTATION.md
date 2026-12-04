@@ -38,9 +38,17 @@
 - [x] Retained trusted, transmitted and received data with receiver outcomes and separate drop accounting.
 - [x] Automated coverage for every scenario on both protocols, topology evidence and permissions.
 
+## Phase 5 · Security incidents and investigations
+
+- [x] Automatic technical security event classification and historical backfill.
+- [x] Multi-event case creation, assignment, deadlines, comments, notes and filtering.
+- [x] Evidence preservation, original/received comparison, and milestone-derived progress.
+- [x] Review, closure, reopening and independent approval with a complete actor timeline.
+- [x] Tests for case workflow, role restrictions, evidence provenance and migration.
+
 ## Later modules
 
 - [ ] Dedicated live telemetry stream.
 - [ ] Automated scenario suite interface and results analytics.
-- [ ] Incident management, investigations, evidence and quarantine review.
+- [ ] Quarantine review.
 - [ ] CSV/PDF reports, configuration UI and methodology pages.

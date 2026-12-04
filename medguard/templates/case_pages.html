@@ -1,0 +1,7 @@
+{% if page.pages > 1 %}
+<nav class="pagination" aria-label="Record pages">
+  {% if page.has_prev %}<a href="{{ url_for(request.endpoint, page=page.prev_num, **selected) }}">Previous</a>{% endif %}
+  <span>Page {{ page.page }} of {{ page.pages }}</span>
+  {% if page.has_next %}<a href="{{ url_for(request.endpoint, page=page.next_num, **selected) }}">Next</a>{% endif %}
+</nav>
+{% endif %}

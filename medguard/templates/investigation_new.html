@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}Open investigation{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Open investigation</h1><a class="quiet action" href="{{ url_for('cases.events') }}">Back to events</a></div>
+<ul class="audit-list">
+  {% for event in linked %}<li>#{{ event.id }} · {{ classifications[event.classification] }} · {{ event.protocol }} · {{ event.device_code or 'Unidentified' }}</li>{% endfor %}
+</ul>
+<form class="inventory-form" method="post">
+  <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+  {% for event in linked %}<input type="hidden" name="event_id" value="{{ event.id }}">{% endfor %}
+  <label>Title<input name="title" minlength="5" maxlength="160" required value="{{ request.form.get('title', '') }}"></label>
+  <label>Description<textarea name="description" minlength="20" maxlength="3000" required>{{ request.form.get('description', '') }}</textarea></label>
+  <label>Investigator<select name="investigator"><option value="">Unassigned</option>
+    {% for account in investigators %}<option value="{{ account.id }}" {% if request.form.get('investigator') == account.id|string %}selected{% endif %}>{{ account.username }}</option>{% endfor %}
+  </select></label>
+  <label>Due date<input name="due_date" type="date" value="{{ request.form.get('due_date', '') }}"></label>
+  <label>Review workflow<select name="review">
+    <option value="independent">Independent review</option>
+    <option value="standard" {% if request.form.get('review') == 'standard' %}selected{% endif %}>Standard review</option>
+  </select></label>
+  <div><button class="primary">Create case</button></div>
+</form>
+{% endblock %}

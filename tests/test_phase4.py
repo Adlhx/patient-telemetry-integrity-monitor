@@ -7,7 +7,7 @@ from werkzeug.security import generate_password_hash
 
 from medguard import create_app
 from medguard.fixture_gateway import SCENARIOS
-from medguard.models import Account, IntegrityEvent, SimulationRun, Transmission, VerifiedObservation, db
+from medguard.models import Account, IntegrityEvent, SecurityEvent, SimulationRun, Transmission, VerifiedObservation, db
 from medguard.simulator import mark_service
 
 KEY = "phase-four-test-signing-key" * 2
@@ -73,6 +73,10 @@ def test_every_scenario_through_both_protocol_verifiers(app, protocol, scenario)
         events = db.session.scalars(db.select(Transmission).filter_by(simulation_id=run.id).order_by(Transmission.id)).all()
         assert [event.outcome for event in events] == [outcome for outcome in EXPECTED[scenario] if outcome != "dropped"]
         assert all(event.protocol == protocol and event.source == "Controlled fixture gateway" for event in events)
+        detections = db.session.scalars(db.select(SecurityEvent).order_by(SecurityEvent.id)).all()
+        assert [event.classification for event in detections] == [
+            result for result in EXPECTED[scenario] if result not in {"verified", "dropped"}
+        ]
         accepted = db.session.scalars(db.select(VerifiedObservation)).all()
         assert len(accepted) == EXPECTED[scenario].count("verified")
         if scenario == "drop":

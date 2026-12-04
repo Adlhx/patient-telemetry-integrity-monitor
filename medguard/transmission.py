@@ -8,6 +8,7 @@ from flask import current_app
 from sqlalchemy import func
 
 from .models import IntegrityEvent, Transmission, VerifiedObservation, VirtualDevice, db
+from .security_events import record_transmission_event
 
 FRESHNESS_SECONDS = 120
 OUTCOMES = {
@@ -82,5 +83,6 @@ def record(exchange: Exchange, outcome: str, sender: str | None, now: int, respo
     if outcome != "verified":
         db.session.flush()
         db.session.add(IntegrityEvent(transmission_id=transmission.id, reason=outcome, recorded_at=now))
+        record_transmission_event(transmission)
     current_app.logger.info("telemetry protocol=%s outcome=%s sender=%s",
                             exchange.protocol, outcome, sender or "unidentified")

@@ -1,0 +1,24 @@
+<form class="filters records" method="get" aria-label="Filter records">
+  {% if states %}
+  <label>Status<select name="status"><option value="">All</option>
+    {% for code, label in states.items() %}<option value="{{ code }}" {% if selected.status == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select></label>
+  <label>Investigator<select name="investigator"><option value="">All</option>
+    {% for account in investigators %}<option {% if selected.investigator == account.username %}selected{% endif %}>{{ account.username }}</option>{% endfor %}
+  </select></label>
+  {% else %}
+  <label>Classification<select name="classification"><option value="">All</option>
+    {% for code, label in classifications.items() %}<option value="{{ code }}" {% if selected.classification == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select></label>
+  {% endif %}
+  <label>Device<select name="device"><option value="">All</option>
+    {% for device in devices %}<option {% if selected.device == device %}selected{% endif %}>{{ device }}</option>{% endfor %}
+  </select></label>
+  <label>Protocol<select name="protocol"><option value="">All</option>
+    {% for code, label in protocols.items() %}<option value="{{ code }}" {% if selected.protocol == code %}selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select></label>
+  <label>Detected from · UTC<input type="date" name="since" value="{{ selected.since }}"></label>
+  <label>Detected through · UTC<input type="date" name="until" value="{{ selected.until }}"></label>
+  <button class="primary">Apply filters</button>
+  {% if selected.values()|select|list %}<a class="quiet action" href="{{ url_for(request.endpoint) }}">Clear filters</a>{% endif %}
+</form>

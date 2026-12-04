@@ -1,3 +1,6 @@
+from datetime import date
+
+
 from flask_sqlalchemy import SQLAlchemy
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -163,3 +166,73 @@ class SimulationRun(db.Model):
 class ServicePulse(db.Model):
     name: Mapped[str] = mapped_column(db.String(32), primary_key=True)
     observed_at: Mapped[int]
+
+
+class SecurityEvent(db.Model):
+    id: Mapped[int] = mapped_column(primary_key=True)
+    classification: Mapped[str] = mapped_column(db.String(40), index=True)
+    detected_at: Mapped[int] = mapped_column(index=True)
+    protocol: Mapped[str] = mapped_column(db.String(12), index=True)
+    device_code: Mapped[str | None] = mapped_column(db.String(32), index=True)
+    source: Mapped[str | None] = mapped_column(db.String(120))
+    transmission_id: Mapped[int | None] = mapped_column(db.ForeignKey("transmission.id"), unique=True)
+    audit_id: Mapped[int | None] = mapped_column(db.ForeignKey("audit_record.id"), unique=True)
+    transmission: Mapped[Transmission | None] = relationship()
+
+
+class InvestigationCase(db.Model):
+    id: Mapped[int] = mapped_column(primary_key=True)
+    reference: Mapped[str] = mapped_column(db.String(40), unique=True)
+    title: Mapped[str] = mapped_column(db.String(160))
+    description: Mapped[str] = mapped_column(db.Text)
+    detected_at: Mapped[int] = mapped_column(index=True)
+    created_at: Mapped[int]
+    investigator_id: Mapped[int | None] = mapped_column(db.ForeignKey("account.id"), index=True)
+    investigator: Mapped[Account | None] = relationship(foreign_keys=[investigator_id])
+    status: Mapped[str] = mapped_column(db.String(24), index=True)
+    due_date: Mapped["date | None"] = mapped_column(db.Date)
+    independent_review: Mapped[bool]
+    comparison: Mapped[str | None] = mapped_column(db.Text)
+    comparison_kind: Mapped[str | None] = mapped_column(db.String(24))
+    findings: Mapped[str | None] = mapped_column(db.Text)
+    cause: Mapped[str | None] = mapped_column(db.Text)
+    recommendation: Mapped[str | None] = mapped_column(db.Text)
+    resolution: Mapped[str | None] = mapped_column(db.Text)
+    submitted_by: Mapped[int | None] = mapped_column(db.ForeignKey("account.id"))
+    reviewer_id: Mapped[int | None] = mapped_column(db.ForeignKey("account.id"))
+    reviewer: Mapped[Account | None] = relationship(foreign_keys=[reviewer_id])
+    reviewed_at: Mapped[int | None]
+    review_notes: Mapped[str | None] = mapped_column(db.Text)
+    closed_by: Mapped[int | None] = mapped_column(db.ForeignKey("account.id"))
+    closer: Mapped[Account | None] = relationship(foreign_keys=[closed_by])
+    closed_at: Mapped[int | None]
+    closure_notes: Mapped[str | None] = mapped_column(db.Text)
+
+
+class CaseEvent(db.Model):
+    case_id: Mapped[int] = mapped_column(db.ForeignKey("investigation_case.id"), primary_key=True)
+    event_id: Mapped[int] = mapped_column(db.ForeignKey("security_event.id"), primary_key=True)
+    event: Mapped[SecurityEvent] = relationship()
+
+
+class CaseEvidence(db.Model):
+    id: Mapped[int] = mapped_column(primary_key=True)
+    case_id: Mapped[int] = mapped_column(db.ForeignKey("investigation_case.id"), index=True)
+    actor_id: Mapped[int] = mapped_column(db.ForeignKey("account.id"))
+    actor: Mapped[Account] = relationship()
+    event_id: Mapped[int | None] = mapped_column(db.ForeignKey("security_event.id"))
+    kind: Mapped[str] = mapped_column(db.String(24))
+    label: Mapped[str] = mapped_column(db.String(160))
+    content: Mapped[str] = mapped_column(db.Text)
+    sha256: Mapped[str] = mapped_column(db.String(64))
+    recorded_at: Mapped[int]
+
+
+class CaseActivity(db.Model):
+    id: Mapped[int] = mapped_column(primary_key=True)
+    case_id: Mapped[int] = mapped_column(db.ForeignKey("investigation_case.id"), index=True)
+    actor_id: Mapped[int] = mapped_column(db.ForeignKey("account.id"))
+    actor: Mapped[Account] = relationship()
+    action: Mapped[str] = mapped_column(db.String(40))
+    text: Mapped[str] = mapped_column(db.Text)
+    occurred_at: Mapped[int]

@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Security incidents{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Security incidents</h1><a class="quiet action" href="{{ url_for('cases.index') }}">Investigation centre</a></div>
+{% include "case_filters.html" %}
+<form action="{{ url_for('cases.create') }}" method="get">
+  {% if can_write %}<div class="action-row"><button class="primary">Open case from selected events</button></div>{% endif %}
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Security events">
+  <table>
+    <thead><tr>{% if can_write %}<th scope="col">Select</th>{% endif %}<th scope="col">Event</th><th scope="col">Classification</th><th scope="col">Detected · UTC</th><th scope="col">Device</th><th scope="col">Protocol</th><th scope="col">Message ID</th></tr></thead>
+    <tbody>
+    {% for event in page.items %}
+    <tr>
+      {% if can_write %}<td><input type="checkbox" name="event_id" value="{{ event.id }}" aria-label="Select event {{ event.id }}"></td>{% endif %}
+      <th scope="row">{% if event.transmission_id %}<a href="{{ url_for('views.transmission_detail', entry_id=event.transmission_id) }}">#{{ event.id }}</a>{% else %}#{{ event.id }}{% endif %}</th>
+      <td>{{ classifications[event.classification] }}</td><td>{{ event.detected_at|utc_time }}</td>
+      <td>{{ event.device_code or 'Unidentified' }}</td><td>{{ event.protocol }}</td>
+      <td>{{ event.transmission.message_id or '—' if event.transmission else '—' }}</td>
+    </tr>
+    {% else %}<tr><td colspan="{{ 7 if can_write else 6 }}">No matching security events.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+</form>
+{% include "case_pages.html" %}
+{% endblock %}

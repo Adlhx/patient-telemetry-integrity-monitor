@@ -9,6 +9,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from .catalogue import ROLES
 from .models import Account, AuditRecord, LoginSession, db
+from .security_events import record_denied_login
 
 auth = Blueprint("auth", __name__)
 DUMMY_HASH = generate_password_hash(secrets.token_hex())
@@ -68,7 +69,9 @@ def login():
     password = request.form.get("password", "")
     account = db.session.scalar(db.select(Account).filter_by(username=username))
     if len(password) > 128 or not check_password_hash(account.password_hash if account else DUMMY_HASH, password) or account is None:
-        db.session.add(AuditRecord(action="auth.login_denied", occurred_at=int(time())))
+        denial = AuditRecord(action="auth.login_denied", occurred_at=int(time()))
+        db.session.add(denial)
+        record_denied_login(denial, request.remote_addr)
         db.session.commit()
         current_app.logger.info("authentication outcome=denied")
         return render_template("login.html", error="Invalid username or password."), 401

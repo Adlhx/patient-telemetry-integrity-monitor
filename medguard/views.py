@@ -8,7 +8,7 @@ from sqlalchemy.orm import joinedload
 
 from .auth import require_account
 from .models import (
-    Account, AuditRecord, GeneratedReading, IntegrityEvent, Role, SyntheticPatient, Transmission,
+    Account, AuditRecord, GeneratedReading, IntegrityEvent, Role, SecurityEvent, SyntheticPatient, Transmission,
     VerifiedObservation, VirtualDevice, Ward, db,
 )
 from .navigation import AUDIT, MANAGEMENT, PLANNED, SECURITY, navigation_context
@@ -118,7 +118,8 @@ def transmission_detail(entry_id: int):
     accepted = None
     if entry.message_id and entry.outcome == "verified":
         accepted = db.session.get(VerifiedObservation, entry.message_id)
-    return render_template("transmission_detail.html", entry=entry, outcome=OUTCOMES[entry.outcome],
+    security_event = db.session.scalar(db.select(SecurityEvent).filter_by(transmission_id=entry.id))
+    return render_template("transmission_detail.html", entry=entry, outcome=OUTCOMES[entry.outcome], security_event=security_event,
                            resource=json.dumps(accepted.resource, indent=2) if accepted else None)
 
 

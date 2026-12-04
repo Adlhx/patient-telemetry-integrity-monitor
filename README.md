@@ -80,6 +80,18 @@ Administrators and lab operators can open **Tamper simulation lab**, choose a mo
 
 The fixture gateway uses a separate isolated Python interpreter with an empty environment and a pipe-only fixture interface. Its fixed worker denies audited file and network operations after initialization. The application signs fixtures before the hand-off and retains the signing key in the sender and verifier. The lab calls the same verification functions as the real receivers through an in-process hand-off, so a fixture run does not assert an HTTP or MLLP socket exchange. Phase 3's sender commands continue to use real local HTTP and TCP.
 
+## Security incidents and investigation centre
+
+**Security incidents** records denied web sign-ins and rejected telemetry. The classifications distinguish failed message authentication, unregistered sender credentials, duplicate or out-of-order messages, freshness failures, and malformed messages. The Phase 5 migration also imports existing integrity events and denied sign-in audit records.
+
+Administrators, security analysts, and investigators can select one or more events and create a case. Read-only auditors can inspect cases and evidence. Assign an investigator and due date, then triage and start the investigation. Case list filters support status, investigator, device, protocol and detected date in UTC.
+
+A case starts at 20% and earns another 20% for each saved milestone: evidence, message comparison, findings and cause, and an approved resolution. Preserve a snapshot of each trusted lab fixture before recording the comparison. For an external transmission, attach separately retained original and received copies as UTF-8 text or small files. The application displays the provenance of investigator-supplied copies. A sign-in-only case requires a documented comparison applicability assessment. Comments and notes do not contribute to progress.
+
+Submit findings, cause, recommended corrective action and resolution notes for approval. The default independent workflow blocks approval by the assigned investigator, submitter, or an author of the case findings. Once approved, a case moves to **Resolved** and can be closed with separate closure notes. Reopening clears current approval and closure fields while preserving the prior decisions in the timeline.
+
+The Incident Detail page shows verification decisions, available comparison evidence, and monitor-session records within 15 minutes of related device events. A documented lab operator is identified as the operator of that fixture, and a nearby session is listed only as context for the investigator. Investigation history records successful operations and blocked workflow actions with the authenticated actor and timestamp. Evidence hashes cover the stored snapshot or text attachment.
+
 ## Docker Compose
 
 The lab uses a dedicated Docker bridge and publishes HTTP (8000) and MLLP (2575) on host loopback. The database lives in the `lab-data` volume. After filling in `.env`:
@@ -93,7 +105,7 @@ Compose starts both receivers and the monitor worker. Use the local browser and 
 
 ## Verification and project layout
 
-All 45 tests passed, including all 12 fixture scenarios on both protocols, topology evidence and role checks. A running Flask, MLLP and scheduler stack also passed an HTTP smoke check for receiver heartbeat, normal delivery, rejected modification and a separately recorded drop. Phase 3 socket tests still exercise real TCP and HTTP on ephemeral loopback ports. The suite needs loopback socket permission.
+All 49 tests passed, including the case workflow, migration backfill, both telemetry protocols and all 12 fixture scenarios on each protocol. A local HTTP smoke test followed a detected modification through evidence capture, independent approval and closure. Phase 3 socket tests still exercise real TCP and HTTP on ephemeral loopback ports. The suite needs loopback socket permission.
 
 ```sh
 python -m pytest -q

@@ -27,6 +27,7 @@ def create_app(config: dict | None = None) -> Flask:
 
     Migrate(app, db)
     from .auth import auth
+    from .case_views import cases
     from .commands import create_user, setup
     from .errors import register_error_handlers
     from .inventory import inventory
@@ -39,6 +40,7 @@ def create_app(config: dict | None = None) -> Flask:
     from .views import views
 
     app.register_blueprint(auth)
+    app.register_blueprint(cases)
     app.register_blueprint(telemetry)
     app.register_blueprint(tamper)
     app.register_blueprint(views)

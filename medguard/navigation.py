@@ -32,8 +32,8 @@ GROUPS = {
         "integrity": Page("Integrity verification", "views.integrity", SECURITY),
     },
     "Security": {
-        "incidents": Page("Security incidents", roles=AUDIT),
-        "investigations": Page("Investigation centre", roles=AUDIT),
+        "incidents": Page("Security incidents", "cases.events", AUDIT),
+        "investigations": Page("Investigation centre", "cases.index", AUDIT),
         "quarantine": Page("Quarantined messages", roles=AUDIT),
         "sessions": Page("Monitor access and sessions", "monitors.access", AUDIT),
         "roles": Page("Roles and permissions", "views.roles", MANAGEMENT),

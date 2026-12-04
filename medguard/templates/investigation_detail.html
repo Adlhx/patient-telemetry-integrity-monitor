@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% from "components.html" import badge %}
+{% block title %}{{ case.reference }}{% endblock %}
+{% set action_url = url_for('cases.action', reference=case.reference) %}
+{% macro action_fields(action) %}
+<input type="hidden" name="csrf" value="{{ csrf_token() }}">
+<input type="hidden" name="action" value="{{ action }}">
+{% endmacro %}
+{% macro transition(action, label) %}
+<form action="{{ action_url }}" method="post">{{ action_fields(action) }}<button class="primary">{{ label }}</button></form>
+{% endmacro %}
+{% block content %}
+<div class="page-header"><h1>{{ case.title }}</h1><a class="quiet action" href="{{ url_for('cases.index') }}">All cases</a></div>
+<dl class="monitor-meta">
+  <div><dt>Case reference</dt><dd>{{ case.reference }}</dd></div>
+  <div><dt>Workflow status</dt><dd>{{ badge(states[case.status], 'verified' if case.status in ('resolved', 'closed') else 'pending') }}</dd></div>
+  <div><dt>Detected · UTC</dt><dd>{{ case.detected_at|utc_time }}</dd></div>
+  <div><dt>Investigator</dt><dd>{{ case.investigator.username if case.investigator else 'Unassigned' }}</dd></div>
+  <div><dt>Due date</dt><dd>{{ case.due_date or '—' }}</dd></div>
+  <div><dt>Workflow</dt><dd>{{ 'Independent review' if case.independent_review else 'Standard review' }}</dd></div>
+</dl>
+<p class="case-text">{{ case.description }}</p>
+<section class="chart-section" aria-labelledby="case-progress">
+  <div class="section-heading"><h2 id="case-progress">Investigation progress</h2><strong>{{ percent }}%</strong></div>
+  <progress class="case-progress" value="{{ percent }}" max="100" aria-labelledby="case-progress">{{ percent }}%</progress>
+  <ol class="case-stages">
+    {% for label, done in stages %}<li>{{ label }} {{ badge('Complete', 'verified') if done else badge('Pending') }}</li>{% endfor %}
+  </ol>
+  {% if can_write %}
+    <div class="action-row">
+      {% if case.status == 'detected' %}{{ transition('triage', 'Mark triaged') }}
+      {% elif case.status in ('triaged', 'reopened') %}{{ transition('start', 'Start investigation') }}
+      {% elif case.status == 'investigating' %}{{ transition('submit', 'Submit for review') }}{% endif %}
+    </div>
+    {% if case.status == 'awaiting_review' %}
+      {% if can_review %}
+        <form class="inventory-form" action="{{ action_url }}" method="post">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <label>Review decision notes<textarea name="note" minlength="20" maxlength="3000" required></textarea></label>
+          <div class="action-row"><button class="primary" name="action" value="approve">Approve resolution</button>
+          <button class="quiet" name="action" value="return">Return to investigation</button></div>
+        </form>
+      {% else %}<p class="muted">This case requires a different investigator to review the resolution.</p>{% endif %}
+    {% endif %}
+    {% if case.status == 'resolved' %}
+      <form class="inventory-form" action="{{ action_url }}" method="post">{{ action_fields('close') }}
+        <label>Closure notes<textarea name="note" minlength="20" maxlength="3000" required></textarea></label>
+        <div><button class="primary">Close case</button></div>
+      </form>
+    {% endif %}
+    {% if case.status in ('resolved', 'closed') %}
+      <details><summary>Reopen case</summary>
+      <form class="inventory-form" action="{{ action_url }}" method="post">{{ action_fields('reopen') }}
+        <label>Reason for reopening<textarea name="note" minlength="20" maxlength="3000" required></textarea></label>
+        <div><button class="quiet">Reopen case</button></div>
+      </form></details>
+    {% endif %}
+  {% endif %}
+  {% if editable %}
+  <details><summary>Assignment and due date</summary>
+  <form class="inventory-form" action="{{ action_url }}" method="post">{{ action_fields('assign') }}
+    <label>Investigator<select name="investigator"><option value="">Unassigned</option>
+      {% for account in investigators %}<option value="{{ account.id }}" {% if case.investigator_id == account.id %}selected{% endif %}>{{ account.username }}</option>{% endfor %}
+    </select></label>
+    <label>Due date<input type="date" name="due_date" value="{{ case.due_date or '' }}"></label>
+    <div><button class="quiet">Save assignment</button></div>
+  </form></details>
+  {% endif %}
+</section>
+
+<section class="chart-section" aria-labelledby="case-events">
+  <div class="section-heading"><h2 id="case-events">Message verification results</h2><span>UTC</span></div>
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="case-events">
+  <table><thead><tr><th scope="col">Event</th><th scope="col">Detected</th><th scope="col">Device</th><th scope="col">Protocol</th><th scope="col">Message ID</th><th scope="col">Decision</th></tr></thead><tbody>
+  {% for event in linked %}
+  <tr><th scope="row">{% if event.transmission %}<a href="{{ url_for('views.transmission_detail', entry_id=event.transmission_id) }}">#{{ event.id }}</a>{% else %}#{{ event.id }}{% endif %}</th>
+    <td>{{ event.detected_at|utc_time }}</td><td>{{ event.device_code or 'Unidentified' }}</td><td>{{ event.protocol }}</td>
+    <td>{{ (event.transmission.message_id or '—') if event.transmission else '—' }}</td><td>{{ classifications[event.classification] }}</td></tr>
+  {% endfor %}
+  </tbody></table></div>
+  <h3>Original and received comparison</h3>
+  {% for event in linked if event.transmission %}
+    {% set comparison = comparisons.get(event.id) %}
+    {% if comparison %}
+      <details{% if loop.first %} open{% endif %}>
+        <summary>Event #{{ event.id }} · Trusted lab fixture #{{ comparison.run }}</summary>
+        <div class="comparison-grid">
+          <div><h4>Original trusted fixture</h4><pre class="resource-preview">{{ comparison.original|tojson(indent=2) }}</pre></div>
+          <div><h4>Received data</h4><pre class="resource-preview">{{ comparison.received|tojson(indent=2) }}</pre></div>
+        </div>
+        <p>Fixture differences: {{ comparison.differences|join(', ')|replace('_', ' ') or 'No field differences recorded' }}.</p>
+        {% if operators.get(event.id) %}<p>Recorded lab operator: {{ operators[event.id] }}.</p>{% endif %}
+      </details>
+    {% elif uploaded_pairs.get(event.id, {}).get('original') and uploaded_pairs.get(event.id, {}).get('received') %}
+      <details{% if loop.first %} open{% endif %}>
+        <summary>Event #{{ event.id }} · Investigator-supplied copies</summary>
+        <div class="comparison-grid">
+          {% for kind, heading in [('original', 'Original copy'), ('received', 'Received copy')] %}
+          {% set copy = uploaded_pairs[event.id][kind] %}
+          <div><h4>{{ heading }}</h4><p class="muted">{{ copy.label }} · {{ copy.actor.username }}</p><pre class="resource-preview">{{ copy.content }}</pre></div>
+          {% endfor %}
+        </div>
+      </details>
+    {% else %}<p class="muted">Event #{{ event.id }} has no retained trusted original and received pair. A copy of each can be attached as evidence.</p>{% endif %}
+  {% else %}<p class="muted">The linked sign-in events have no telemetry payload to compare.</p>{% endfor %}
+  {% if case.comparison %}<p class="case-text">{{ case.comparison }}</p>{% endif %}
+  {% if editable %}
+  <form class="inventory-form" action="{{ action_url }}" method="post">{{ action_fields('compare') }}
+    <label>Comparison and evidence source notes<textarea name="comparison" minlength="20" maxlength="3000" required>{{ case.comparison or '' }}</textarea></label>
+    <div><button class="quiet">Record comparison assessment</button></div>
+  </form>
+  {% endif %}
+</section>
+
+<section class="chart-section" aria-labelledby="case-sessions">
+  <h2 id="case-sessions">Related users and monitor sessions</h2>
+  <p class="muted">Recorded sessions within 15 minutes of a linked device event provide context. Actor attribution requires supporting evidence.</p>
+  <div class="table-wrap records" tabindex="0" role="region" aria-labelledby="case-sessions">
+    <table><thead><tr><th scope="col">UTC</th><th scope="col">Device</th><th scope="col">Account</th><th scope="col">Recorded session action</th></tr></thead><tbody>
+    {% for entry in sessions %}<tr><th scope="row">{{ entry.occurred_at|utc_time }}</th><td>{{ entry.device_code }}</td>
+      <td>{{ entry.account.username }}</td><td>{{ entry.action|replace('_', ' ') }}</td></tr>
+    {% else %}<tr><td colspan="4">No related monitor activity recorded.</td></tr>{% endfor %}
+    </tbody></table>
+  </div>
+</section>
+
+<section class="chart-section" aria-labelledby="case-evidence">
+  <h2 id="case-evidence">Attached evidence</h2>
+  {% for item in evidence %}
+  <details class="case-evidence"><summary>{{ item.label }} · {{ item.kind|capitalize }} · {{ item.actor.username }}</summary>
+    <p>{{ item.recorded_at|utc_time }} UTC{% if item.event_id %} · Event #{{ item.event_id }}{% endif %}</p>
+    <p class="evidence-hash">SHA-256 <code>{{ item.sha256 }}</code></p>
+    <pre class="resource-preview">{{ item.content }}</pre>
+  </details>
+  {% else %}<p class="muted">No evidence preserved.</p>{% endfor %}
+  {% if editable %}
+  <details><summary>Preserve or attach evidence</summary>
+  <form class="inventory-form" action="{{ action_url }}" method="post" enctype="multipart/form-data">
+    {{ action_fields('evidence') }}
+    <label>Evidence type<select name="kind">
+      <option value="snapshot">Preserve linked event snapshot</option><option value="note">Evidence note or attachment</option>
+      <option value="original">Original message copy</option><option value="received">Received message copy</option>
+    </select></label>
+    <label>Linked security event<select name="event_id"><option value="">Unspecified</option>
+      {% for event in linked %}<option value="{{ event.id }}">#{{ event.id }} · {{ classifications[event.classification] }}</option>{% endfor %}
+    </select></label>
+    <label>Title for note or attachment<input name="label" maxlength="160"></label>
+    <label>Text or copied message<textarea name="content" maxlength="4096"></textarea></label>
+    <label>Or attach a UTF-8 file up to 4 KiB<input type="file" name="attachment" accept=".txt,.json,.log,.hl7"></label>
+    <div><button class="quiet">Save evidence</button></div>
+  </form></details>
+  {% endif %}
+</section>
+
+<section class="chart-section" aria-labelledby="case-findings">
+  <h2 id="case-findings">Findings and resolution</h2>
+  {% set fields = [('findings', 'Findings'), ('cause', 'Cause'), ('recommendation', 'Recommended corrective action'), ('resolution', 'Resolution notes')] %}
+  {% if editable %}
+  <form class="inventory-form" action="{{ action_url }}" method="post" enctype="multipart/form-data">{{ action_fields('findings') }}
+    {% for key, label in fields %}
+      <label>{{ label }}<textarea name="{{ key }}" minlength="20" maxlength="3000" required>{{ case[key] or '' }}</textarea></label>
+    {% endfor %}
+    <div><button class="quiet">Save findings and resolution</button></div>
+  </form>
+  {% else %}
+    <dl class="case-summary">{% for key, label in fields %}<dt>{{ label }}</dt><dd>{{ case[key] or '—' }}</dd>{% endfor %}</dl>
+  {% endif %}
+  {% if case.reviewer %}<h3>Review and approval</h3>
+    <p>{{ case.reviewer.username }} · {{ case.reviewed_at|utc_time }} UTC</p><p class="case-text">{{ case.review_notes }}</p>
+  {% endif %}
+  {% if case.closer %}<h3>Closure</h3>
+    <p>{{ case.closer.username }} · {{ case.closed_at|utc_time }} UTC</p><p class="case-text">{{ case.closure_notes }}</p>
+  {% endif %}
+</section>
+
+<section class="chart-section" aria-labelledby="case-history">
+  <h2 id="case-history">Investigation timeline</h2>
+  <ol class="case-timeline">
+  {% for entry in timeline %}
+    <li><strong>{{ entry.action|replace('_', ' ')|capitalize }}</strong>
+    <span class="muted">{{ entry.actor.username }} · {{ entry.occurred_at|utc_time }} UTC</span><p class="case-text">{{ entry.text }}</p></li>
+  {% endfor %}
+  </ol>
+  {% if can_write %}
+  <form class="inventory-form" action="{{ action_url }}" method="post">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label>Comment or investigation note<textarea name="note" minlength="4" maxlength="3000" required></textarea></label>
+    <div class="action-row"><button class="quiet" name="action" value="comment">Add comment</button>
+      <button class="quiet" name="action" value="note">Add note</button></div>
+  </form>
+  {% endif %}
+</section>
+{% endblock %}

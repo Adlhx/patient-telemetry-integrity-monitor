@@ -19,6 +19,9 @@
 {% if entry.simulation_id and g.account.role in ('administrator', 'lab-operator') %}
 <p><a href="{{ url_for('tamper.result', run_id=entry.simulation_id) }}">View trusted fixture comparison</a></p>
 {% endif %}
+{% if security_event and g.account.role in ('administrator', 'security-analyst', 'investigator') %}
+<p><a href="{{ url_for('cases.create', event_id=security_event.id) }}">Open investigation from security event #{{ security_event.id }}</a></p>
+{% endif %}
 {% if resource %}
 <section class="chart-section">
   <h2>Accepted observation</h2>

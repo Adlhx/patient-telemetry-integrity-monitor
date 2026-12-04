@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Investigation centre{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Investigation centre</h1><a class="quiet action" href="{{ url_for('cases.events') }}">Security incidents</a></div>
+{% include "case_filters.html" %}
+<div class="table-wrap" tabindex="0" role="region" aria-label="Investigation cases">
+<table><thead><tr><th scope="col">Reference</th><th scope="col">Case</th><th scope="col">Status</th><th scope="col">Investigator</th><th scope="col">Detected · UTC</th><th scope="col">Due date</th></tr></thead>
+<tbody>
+{% for case in page.items %}
+<tr><th scope="row"><a href="{{ url_for('cases.detail', reference=case.reference) }}">{{ case.reference }}</a></th>
+<td>{{ case.title }}</td><td>{{ states[case.status] }}</td><td>{{ case.investigator.username if case.investigator else 'Unassigned' }}</td>
+<td>{{ case.detected_at|utc_time }}</td><td>{{ case.due_date or '—' }}</td></tr>
+{% else %}<tr><td colspan="6">No matching investigation cases.</td></tr>{% endfor %}
+</tbody></table></div>
+{% include "case_pages.html" %}
+{% endblock %}
