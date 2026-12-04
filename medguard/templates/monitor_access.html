@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% block title %}Monitor access and sessions{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Monitor access and sessions</h1><a class="quiet action" href="{{ request.full_path }}">Refresh</a></div>
+<form class="filters records">
+  <label>Ward ID<input name="ward" value="{{ request.args.get('ward', '') }}" placeholder="SIM-WARD-ICU"></label>
+  <label>Monitor ID<input name="device" value="{{ request.args.get('device', '') }}" placeholder="SIM-MON-01"></label>
+  <label>Username<input name="user" value="{{ request.args.get('user', '') }}"></label>
+  <label>Session type<select name="kind"><option value="">All</option>
+    <option value="view" {% if request.args.get('kind') == 'view' %}selected{% endif %}>Viewing</option>
+    <option value="control" {% if request.args.get('kind') == 'control' %}selected{% endif %}>Control</option>
+  </select></label>
+  <label>From (UTC)<input type="datetime-local" name="since" value="{{ request.args.get('since', '') }}"></label>
+  <label>Through (UTC)<input type="datetime-local" name="until" value="{{ request.args.get('until', '') }}"></label>
+  <button class="primary">Apply filters</button>
+  <a class="quiet action" href="{{ url_for('monitors.access') }}">Clear filters</a>
+</form>
+<section class="chart-section" aria-labelledby="active-title">
+  <h2 id="active-title">Current sessions</h2>
+  <div class="table-wrap records" tabindex="0" role="region" aria-labelledby="active-title">
+  <table>
+    <thead><tr><th scope="col">Monitor</th><th scope="col">Active viewers</th><th scope="col">Controller</th></tr></thead>
+    <tbody>
+    {% for device, viewers, controller in live %}
+    <tr><th scope="row"><a href="{{ url_for('monitors.detail', code=device) }}">{{ device }}</a></th><td>{{ viewers|join(', ') or '—' }}</td><td>{{ controller or '—' }}</td></tr>
+    {% else %}<tr><td colspan="3">No matching active sessions.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+<section class="chart-section" aria-labelledby="access-title">
+  <div class="section-heading"><h2 id="access-title">Access history</h2><span>UTC</span></div>
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="access-title">
+  <table>
+    <thead><tr><th scope="col">When</th><th scope="col">Ward</th><th scope="col">Monitor</th><th scope="col">Account</th><th scope="col">Type</th><th scope="col">Action</th></tr></thead>
+    <tbody>
+    {% for entry in page.items %}
+    <tr><th scope="row">{{ entry.occurred_at|utc_time }}</th><td>{{ entry.ward_code }}</td><td>{{ entry.device_code }}</td><td>{{ entry.account.username }}</td><td>{{ entry.kind|capitalize }}</td><td>{{ entry.action|replace('_', ' ')|capitalize }}</td></tr>
+    {% else %}<tr><td colspan="6">No matching access events.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if page.pages > 1 %}
+  <nav class="pagination" aria-label="Access history pages">
+    {% if page.has_prev %}<a href="{{ url_for('monitors.access', page=page.prev_num, **filters) }}">Previous</a>{% endif %}
+    <span>Page {{ page.page }} of {{ page.pages }}</span>
+    {% if page.has_next %}<a href="{{ url_for('monitors.access', page=page.next_num, **filters) }}">Next</a>{% endif %}
+  </nav>
+  {% endif %}
+</section>
+{% endblock %}

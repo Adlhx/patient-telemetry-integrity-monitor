@@ -165,3 +165,20 @@ input:not([type=hidden]), select { width: 100%; min-height: 39px; border: 1px so
 @media (max-width: 760px) {
   .sidebar details { min-width: 0; }
 }
+
+.action-row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-block: 17px; }
+.action-row label, .inventory-form label { font-size: 13px; font-weight: 650; }
+.action-row input[type=number] { width: 76px; margin-left: 5px; }
+.inventory-form { max-width: 440px; display: grid; gap: 17px; margin-block: 22px; }
+.inventory-form label { display: grid; gap: 6px; }
+.inventory-form input[type=checkbox] { width: auto; min-height: auto; }
+.inventory-remove { margin-top: 35px; color: #b91c1c; }
+.monitor-meta { display: flex; flex-wrap: wrap; gap: 18px 36px; margin-block: 20px; }
+.monitor-meta dt { color: var(--muted); font-size: 13px; }
+.monitor-meta dd { margin: 4px 0 0; font-weight: 670; }
+#patient-monitor th small { display: block; font-weight: 450; }
+.audit-list { padding-inline-start: 20px; color: var(--muted); line-height: 1.7; }
+button:disabled { cursor: default; opacity: .48; }
+.notice { color: var(--teal); }
+
+.resource-preview { overflow: auto; max-height: 460px; padding: 14px; background: var(--paper); }

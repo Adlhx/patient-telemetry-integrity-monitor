@@ -22,6 +22,14 @@ class Transmission(db.Model):
     received_at: Mapped[int] = mapped_column(index=True)
     sender: Mapped[str | None] = mapped_column(db.String(32))
     outcome: Mapped[str] = mapped_column(db.String(40))
+    protocol: Mapped[str] = mapped_column(db.String(12), server_default="FHIR")
+    message_id: Mapped[str | None] = mapped_column(db.String(36))
+    sent_at: Mapped[int | None]
+    source: Mapped[str | None] = mapped_column(db.String(120))
+    destination: Mapped[str | None] = mapped_column(db.String(160))
+    processing_us: Mapped[int | None]
+    request_summary: Mapped[str | None] = mapped_column(db.String(80))
+    response_summary: Mapped[str | None] = mapped_column(db.String(80))
 
 
 class VerifiedObservation(db.Model):
@@ -51,6 +59,13 @@ class SyntheticPatient(db.Model):
 class VirtualDevice(db.Model):
     code: Mapped[str] = mapped_column(db.String(32), primary_key=True)
     patient_code: Mapped[str] = mapped_column(db.ForeignKey("synthetic_patient.code"), index=True)
+    interval_seconds: Mapped[int] = mapped_column(server_default="5")
+    seed: Mapped[int] = mapped_column(server_default="1")
+    state: Mapped[str] = mapped_column(db.String(12), server_default="stopped")
+    sample_index: Mapped[int] = mapped_column(server_default="0")
+    run: Mapped[int] = mapped_column(server_default="0")
+    next_sample_at: Mapped[int | None]
+    archived: Mapped[bool] = mapped_column(server_default=db.false())
 
 
 class IntegrityEvent(db.Model):
@@ -93,3 +108,41 @@ class TestRun(db.Model):
     status: Mapped[str] = mapped_column(db.String(32))
     started_at: Mapped[int]
     finished_at: Mapped[int | None]
+
+
+class GeneratedReading(db.Model):
+    id: Mapped[int] = mapped_column(primary_key=True)
+    device_code: Mapped[str] = mapped_column(db.ForeignKey("virtual_device.code"), index=True)
+    patient_code: Mapped[str] = mapped_column(db.String(32))
+    run: Mapped[int]
+    sample_index: Mapped[int]
+    generated_at: Mapped[int]
+    values: Mapped[dict] = mapped_column(db.JSON)
+    __table_args__ = (db.UniqueConstraint("device_code", "run", "sample_index"),)
+
+
+class MonitorView(db.Model):
+    device_code: Mapped[str] = mapped_column(db.ForeignKey("virtual_device.code"), primary_key=True)
+    login_digest: Mapped[str] = mapped_column(db.String(64), primary_key=True)
+    tab_id: Mapped[str] = mapped_column(db.String(36), primary_key=True)
+    account_id: Mapped[int] = mapped_column(db.ForeignKey("account.id"))
+    expires_at: Mapped[int] = mapped_column(index=True)
+
+
+class ControlLease(db.Model):
+    device_code: Mapped[str] = mapped_column(db.ForeignKey("virtual_device.code"), primary_key=True)
+    login_digest: Mapped[str] = mapped_column(db.String(64))
+    tab_id: Mapped[str] = mapped_column(db.String(36))
+    account_id: Mapped[int] = mapped_column(db.ForeignKey("account.id"))
+    expires_at: Mapped[int] = mapped_column(index=True)
+
+
+class MonitorAccessEvent(db.Model):
+    id: Mapped[int] = mapped_column(primary_key=True)
+    device_code: Mapped[str] = mapped_column(db.String(32), index=True)
+    ward_code: Mapped[str] = mapped_column(db.String(32), index=True)
+    account_id: Mapped[int] = mapped_column(db.ForeignKey("account.id"), index=True)
+    account: Mapped[Account] = relationship()
+    kind: Mapped[str] = mapped_column(db.String(12))
+    action: Mapped[str] = mapped_column(db.String(40))
+    occurred_at: Mapped[int] = mapped_column(index=True)

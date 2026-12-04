@@ -1,0 +1,73 @@
+import hashlib
+from time import sleep, time
+
+import click
+from flask.cli import with_appcontext
+from sqlalchemy import text
+
+from .models import GeneratedReading, VirtualDevice, db
+
+METRICS = {
+    "heart_rate": ("Heart rate", "bpm", 62, 92, 1),
+    "spo2": ("SpO₂", "%", 95, 100, 1),
+    "systolic": ("Systolic BP", "mmHg", 108, 132, 1),
+    "diastolic": ("Diastolic BP", "mmHg", 65, 86, 1),
+    "temperature": ("Temperature", "°C", 361, 378, 10),
+    "respiratory_rate": ("Respiratory rate", "breaths/min", 12, 22, 1),
+}
+
+
+def synthetic_values(seed: int, index: int) -> dict:
+    digest = hashlib.sha256(f"{seed}:{index}".encode()).digest()
+    values = {}
+    for position, (key, (_, _, low, high, scale)) in enumerate(METRICS.items()):
+        value = low + digest[position] % (high - low + 1)
+        values[key] = value if scale == 1 else value / scale
+    return values
+
+
+def begin_write() -> None:
+    # SQLite serializes the check and mutation across web workers and the simulator.
+    db.session.execute(text("BEGIN IMMEDIATE"))
+
+
+def generate(device: VirtualDevice, now: int) -> GeneratedReading:
+    sample = GeneratedReading(
+        device_code=device.code, patient_code=device.patient_code, run=device.run,
+        sample_index=device.sample_index, generated_at=now, values=synthetic_values(device.seed, device.sample_index),
+    )
+    db.session.add(sample)
+    device.sample_index += 1
+    return sample
+
+
+def tick(now: int) -> int:
+    from .monitor_access import expire_sessions
+
+    try:
+        begin_write()
+        expire_sessions(now)
+        due = db.session.scalars(db.select(VirtualDevice).where(
+            VirtualDevice.archived.is_(False), VirtualDevice.state == "running", VirtualDevice.next_sample_at <= now,
+        )).all()
+        for device in due:
+            generate(device, now)
+            device.next_sample_at = now + device.interval_seconds
+        db.session.commit()
+        return len(due)
+    except Exception:
+        db.session.rollback()
+        raise
+
+
+@click.command("monitor-worker")
+@click.option("--once", is_flag=True, help="Process due monitors once and exit.")
+@with_appcontext
+def monitor_worker(once: bool) -> None:
+    """Generate scheduled readings and expire monitor sessions."""
+    while True:
+        count = tick(int(time()))
+        if once:
+            click.echo(f"Generated {count} reading(s).")
+            return
+        sleep(1)

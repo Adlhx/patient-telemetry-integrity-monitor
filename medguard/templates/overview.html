@@ -13,14 +13,16 @@
   <div class="section-heading"><h2 id="monitor-title">Patient monitors</h2><span>FHIR R4</span></div>
   <div class="table-wrap" tabindex="0" role="region" aria-labelledby="monitor-title">
     <table>
-      <thead><tr><th scope="col">Monitor</th><th scope="col">Ward</th><th scope="col">Patient ID</th><th scope="col">Heart rate</th><th scope="col">Last verified</th><th scope="col">Status</th></tr></thead>
+      <thead><tr><th scope="col">Monitor</th><th scope="col">Ward</th><th scope="col">Patient ID</th><th scope="col">Generated HR</th><th scope="col">Verified HR</th><th scope="col">Last verified</th><th scope="col">Status</th></tr></thead>
       <tbody>
       {% for sender, (ward, patient) in monitors.items() %}
         {% set reading = latest[sender] %}
         <tr>
-          <th scope="row"><span class="device">{{ icon('monitor') }} {{ sender }}</span></th>
+          <th scope="row"><span class="device">{{ icon('monitor') }} <a href="{{ url_for('monitors.detail', code=sender) }}">{{ sender }}</a></span></th>
           <td>{{ ward }}</td><td class="muted">{{ patient }}</td>
-          <td>{% if reading %}<strong class="vital">{{ reading.resource.valueQuantity.value }}</strong> <span class="muted">bpm</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+          {% set sample = generated[sender] %}
+          <td>{% if sample %}{{ sample.values.heart_rate }} <span class="muted">bpm</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td>{% if reading %}<strong class="vital">{{ reading_values(reading.resource).heart_rate }}</strong> <span class="muted">bpm</span>{% else %}<span class="muted">—</span>{% endif %}</td>
           <td>{% if reading %}<span data-observed-at="{{ reading.sent_at }}" title="{{ reading.sent_at|utc_time }} UTC">{{ reading.sent_at|age }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
           <td>{{ badge('Verified', 'verified') if reading else badge('Awaiting data') }}</td>
         </tr>

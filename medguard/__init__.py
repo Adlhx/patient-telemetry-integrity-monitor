@@ -29,14 +29,22 @@ def create_app(config: dict | None = None) -> Flask:
     from .auth import auth
     from .commands import create_user, setup
     from .errors import register_error_handlers
+    from .inventory import inventory
+    from .mllp import receiver_command
+    from .monitor_views import monitors
+    from .simulator import monitor_worker
     from .telemetry import telemetry
     from .views import views
 
     app.register_blueprint(auth)
     app.register_blueprint(telemetry)
     app.register_blueprint(views)
+    app.register_blueprint(monitors)
+    app.register_blueprint(inventory)
     app.cli.add_command(create_user)
     app.cli.add_command(setup)
+    app.cli.add_command(monitor_worker)
+    app.cli.add_command(receiver_command)
     register_error_handlers(app)
 
     @app.after_request

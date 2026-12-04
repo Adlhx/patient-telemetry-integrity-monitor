@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "components.html" import badge %}
+{% block title %}Transmission {{ entry.id }}{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Transmission #{{ entry.id }}</h1><a class="quiet action" href="{{ url_for('views.transmissions') }}">Transmission Monitor</a></div>
+<dl class="integration">
+  <dt>Verification</dt><dd>{{ badge(outcome, 'verified' if entry.outcome == 'verified' else 'rejected') }}</dd>
+  <dt>Protocol</dt><dd>{{ entry.protocol }}</dd>
+  <dt>Message ID</dt><dd>{{ entry.message_id or '—' }}</dd>
+  <dt>Authenticated monitor</dt><dd>{{ entry.sender or 'Unidentified' }}</dd>
+  <dt>Sent · UTC</dt><dd>{{ entry.sent_at|utc_time if entry.sent_at is not none else '—' }}</dd>
+  <dt>Received · UTC</dt><dd>{{ entry.received_at|utc_time }}</dd>
+  <dt>Source</dt><dd>{{ entry.source or '—' }}</dd>
+  <dt>Destination</dt><dd>{{ entry.destination or '—' }}</dd>
+  <dt>Processing</dt><dd>{{ entry.processing_us|duration }}</dd>
+  <dt>Request</dt><dd>{{ entry.request_summary or '—' }}</dd>
+  <dt>Response</dt><dd>{{ entry.response_summary or '—' }}</dd>
+</dl>
+{% if resource %}
+<section class="chart-section">
+  <h2>Accepted observation</h2>
+  <p><a href="{{ url_for('telemetry.read_observation', message_id=entry.message_id) }}">Retrieve through the FHIR API</a></p>
+  <pre class="resource-preview">{{ resource }}</pre>
+</section>
+{% endif %}
+{% endblock %}

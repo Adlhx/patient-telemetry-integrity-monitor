@@ -12,11 +12,26 @@
 - [x] Lab FHIR sender and receiver with real verification, freshness and duplicate checks, and preservation of the last verified observation.
 - [x] Environment example, local and Docker instructions, and automated acceptance and regression tests.
 
-## Later modules
+## Phase 2 · Virtual hospital and monitor access
 
-- [ ] HL7 v2/MLLP sender and receiver.
-- [ ] Interactive device network and live telemetry updates.
-- [ ] Monitor viewing heartbeats, control leases and access administration.
+- [x] ICU, Emergency Department, General Ward and High Dependency Unit with seeded fictional patients and independent monitors.
+- [x] Administrator inventory creation, editing and removal, with monitor archives and protected linked records.
+- [x] Reproducible six-vital generation, configurable intervals and a dedicated scheduling worker.
+- [x] Start, pause, stop, send once and reset, with shared FHIR integrity verification for explicit transmissions.
+- [x] Monitor detail page with readings, history, connection state, active viewers and controller, and recent user actions.
+- [x] Authenticated tab heartbeats, exclusive database-backed control leases, administrator revocation and expiry, and filterable access history.
+- [x] Tests for scheduler independence, inventory changes, concurrency, expiry and signed delivery.
+
+## Phase 3 · Dual protocol transmission
+
+- [x] Local HL7 v2.5.1 ORU sender and MLLP receiver with correlated positive and negative acknowledgements.
+- [x] FHIR R4 six-vital submission and authenticated retrieval, preserving Phase 1 and 2 message support.
+- [x] Documented exact-byte and canonical-JSON signing conventions with device-bound keys, freshness checks and cross-protocol replay protection.
+- [x] Live Transmission Monitor with source, destination, protocol, duration, decision and request/response summaries.
+- [x] Socket-level HTTP and MLLP tests covering accepted, altered, unauthenticated, stale and replayed submissions.
+
+## Later modules
+- [ ] Interactive device network and dedicated live telemetry stream.
 - [ ] Incident management, investigations, evidence and quarantine review.
 - [ ] Tamper simulation controls, automated scenario interface and results analytics.
 - [ ] CSV/PDF reports, configuration UI and methodology pages.

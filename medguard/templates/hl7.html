@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% from "components.html" import badge %}
+{% block title %}HL7 v2 / MLLP{% endblock %}
+{% block content %}
+<div class="page-header"><h1>HL7 v2 / MLLP</h1>{{ badge('Local receiver', 'verified') }}</div>
+<dl class="integration">
+  <dt>Message profile</dt><dd>HL7 v2.5.1 ORU^R01^ORU_R01 · Synthetic vital signs</dd>
+  <dt>Default TCP endpoint</dt><dd><code>127.0.0.1:2575</code></dd>
+  <dt>Start receiver</dt><dd><code>flask --app medguard mllp-receiver</code></dd>
+  <dt>Send a sample</dt><dd><code>python -m medguard.mllp</code></dd>
+</dl>
+{% endblock %}

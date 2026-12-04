@@ -88,7 +88,13 @@ def login():
 @require_account()
 def logout():
     check_csrf()
-    db.session.execute(delete(LoginSession).where(LoginSession.token_digest == digest(session["login"])))
+    from .monitor_access import release_login
+    from .simulator import begin_write
+
+    login_digest = digest(session["login"])
+    begin_write()
+    release_login(login_digest, int(time()))
+    db.session.execute(delete(LoginSession).where(LoginSession.token_digest == login_digest))
     db.session.add(AuditRecord(actor_id=g.account.id, action="auth.logout", occurred_at=int(time())))
     db.session.commit()
     session.clear()

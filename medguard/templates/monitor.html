@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block title %}{{ device.code }}{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='vendor/chart.umd.min.js') }}" defer></script>
+<script src="{{ url_for('static', filename='monitor.js') }}" defer></script>
+{% endblock %}
+{% block content %}
+<div id="patient-monitor" data-tab="{{ tab_id }}" data-token="{{ csrf_token() }}"
+     data-heartbeat="{{ url_for('monitors.pulse', code=device.code) }}"
+     data-control="{{ url_for('monitors.control', code=device.code) }}"
+     data-state="{{ state|tojson|forceescape }}">
+  <div class="page-header"><h1>{{ device.code }}</h1><a class="quiet action" href="{{ url_for('views.monitors') }}">All monitors</a></div>
+  <dl class="monitor-meta">
+    <div><dt>Ward</dt><dd>{{ ward.name }}</dd></div>
+    <div><dt>Fictional patient</dt><dd>{{ patient.code }}</dd></div>
+    <div><dt>Device status</dt><dd id="monitor-state">{{ state.state|capitalize }}</dd></div>
+    <div><dt>Transmission state</dt><dd id="transmission-state">{{ state.transmission }}</dd></div>
+  </dl>
+  <section aria-labelledby="control-title" class="chart-section">
+    <div class="section-heading"><h2 id="control-title">Monitor access</h2><span id="monitor-mode">{{ 'Controls available' if can_control else 'View only' }}</span></div>
+    <dl class="monitor-meta">
+      <div><dt>Current authenticated viewers</dt><dd id="monitor-viewers">{{ state.viewers|join(', ') or 'None' }}</dd></div>
+      <div><dt>Active controller</dt><dd id="monitor-controller">{{ state.controller or 'None' }}</dd></div>
+    </dl>
+    {% if can_control %}
+    <div class="action-row">
+      <button class="primary" data-command="acquire">Take control</button>
+      <button class="quiet" data-command="release" disabled>Release control</button>
+      {% if g.account.role == 'administrator' %}<button class="quiet" data-command="revoke" disabled>Revoke lease</button>{% endif %}
+    </div>
+    <div class="action-row">
+      <button class="quiet" data-command="start" disabled>Start</button>
+      <button class="quiet" data-command="pause" disabled>Pause</button>
+      <button class="quiet" data-command="stop" disabled>Stop</button>
+      <button class="primary" data-command="send" disabled>Send once</button>
+      <button class="quiet" data-command="reset" disabled>Reset</button>
+      <label>Interval (seconds) <input id="monitor-interval" type="number" min="1" max="300" value="{{ state.interval }}" required disabled></label>
+      <button class="quiet" data-command="interval" disabled>Set interval</button>
+    </div>
+    {% endif %}
+    <p id="monitor-feedback" class="muted" role="status"></p>
+    <noscript>Enable JavaScript to send authenticated heartbeats and operate the monitor controls.</noscript>
+  </section>
+  <section class="chart-section" aria-labelledby="reading-title">
+    <div class="section-heading"><h2 id="reading-title">Vital readings</h2><span>UTC</span></div>
+    <div class="table-wrap" tabindex="0" role="region" aria-labelledby="reading-title">
+      <table>
+        <thead><tr><th scope="col">Vital</th><th scope="col">Latest generated <small id="generated-at"></small></th><th scope="col">Last verified <small id="verified-at"></small></th><th scope="col">Unit</th></tr></thead>
+        <tbody>
+        {% for key, (label, unit, low, high, scale) in metrics.items() %}
+          <tr><th scope="row">{{ label }}</th><td data-generated="{{ key }}">{{ state.generated.get(key, '—') }}</td><td data-verified="{{ key }}">{{ state.verified.get(key, '—') }}</td><td>{{ unit }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+  <section class="chart-section" aria-labelledby="history-title">
+    <div class="section-heading"><h2 id="history-title">Generated observation history</h2><span>UTC</span></div>
+    <div class="filters"><label>Vital <select id="monitor-metric">
+      {% for key, (label, unit, low, high, scale) in metrics.items() %}<option value="{{ key }}" data-unit="{{ unit }}">{{ label }}</option>{% endfor %}
+    </select></label></div>
+    <p id="monitor-no-history" class="muted">No generated observations in this run.</p>
+    <div id="monitor-history" class="chart-panel" hidden><canvas role="img" aria-label="Generated observation history for the selected vital"></canvas></div>
+    <details id="monitor-history-data" class="chart-data" hidden><summary>View history data</summary><ol></ol></details>
+  </section>
+  <section class="chart-section" aria-labelledby="recent-title">
+    <div class="section-heading"><h2 id="recent-title">Recent user actions</h2><span>UTC</span></div>
+    <ul id="monitor-actions" class="audit-list">
+      {% for action, user, stamp in state.actions %}<li>{{ stamp|utc_time }} · {{ user }} · {{ action }}</li>{% endfor %}
+    </ul>
+  </section>
+</div>
+{% endblock %}

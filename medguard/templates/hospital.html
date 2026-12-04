@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% from "components.html" import badge %}
+{% block title %}Virtual hospital{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Virtual hospital</h1></div>
+{% if g.account.role == 'administrator' %}
+<div class="action-row">
+  <a class="quiet action" href="{{ url_for('inventory.edit', kind='ward', code='new') }}">Add ward</a>
+  <a class="quiet action" href="{{ url_for('inventory.edit', kind='patient', code='new') }}">Add fictional patient</a>
+  <a class="quiet action" href="{{ url_for('inventory.edit', kind='device', code='new') }}">Add monitor</a>
+</div>
+{% endif %}
+{% for ward in wards %}
+<section class="chart-section" aria-labelledby="ward-{{ ward.code }}">
+  <div class="section-heading">
+    <h2 id="ward-{{ ward.code }}">{{ ward.name }}</h2>
+    {% if g.account.role == 'administrator' %}<a class="quiet action" href="{{ url_for('inventory.edit', kind='ward', code=ward.code) }}">Edit ward</a>{% endif %}
+  </div>
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="ward-{{ ward.code }}">
+  <table>
+    <thead><tr><th scope="col">Fictional patient</th><th scope="col">Monitors</th></tr></thead>
+    <tbody>
+    {% for patient in patients if patient.ward_code == ward.code %}
+      <tr><th scope="row">
+        {% if g.account.role == 'administrator' %}<a href="{{ url_for('inventory.edit', kind='patient', code=patient.code) }}">{{ patient.code }}</a>{% else %}{{ patient.code }}{% endif %}
+      </th><td>
+        {% for device in devices if device.patient_code == patient.code %}
+        <a href="{{ url_for('monitors.detail', code=device.code) }}">{{ device.code }}</a>
+        {{ badge(device.state|capitalize, 'verified' if device.state == 'running' else 'pending') }}
+        {% if g.account.role == 'administrator' %}<a class="muted" href="{{ url_for('inventory.edit', kind='device', code=device.code) }}">Edit {{ device.code }}</a>{% endif %}
+        {% else %}<span class="muted">Unassigned</span>{% endfor %}
+      </td></tr>
+    {% else %}<tr><td colspan="2" class="muted">No fictional patients assigned.</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endfor %}
+{% endblock %}

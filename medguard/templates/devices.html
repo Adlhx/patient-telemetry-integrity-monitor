@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% from "components.html" import badge %}
+{% block title %}Synthetic monitors{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Synthetic monitors</h1>
+  {% if g.account.role == 'administrator' %}<a class="quiet action" href="{{ url_for('inventory.edit', kind='device', code='new') }}">Add monitor</a>{% endif %}
+</div>
+<div class="table-wrap records" tabindex="0" role="region" aria-label="Synthetic monitors">
+<table>
+  <thead><tr><th scope="col">Monitor</th><th scope="col">Fictional patient</th><th scope="col">Ward</th><th scope="col">Device status</th></tr></thead>
+  <tbody>
+    {% for device, patient, ward in devices %}
+    <tr><th scope="row"><a href="{{ url_for('monitors.detail', code=device.code) }}">{{ device.code }}</a></th><td>{{ patient }}</td><td>{{ ward }}</td><td>{{ badge(device.state|capitalize) }}</td></tr>
+    {% else %}<tr><td colspan="4">No synthetic monitors registered.</td></tr>{% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

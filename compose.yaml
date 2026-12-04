@@ -1,7 +1,7 @@
 services:
   medguard:
     build: .
-    environment:
+    environment: &lab_environment
       MEDGUARD_SESSION_KEY: ${MEDGUARD_SESSION_KEY:?Set a lab session key}
       MEDGUARD_HMAC_KEY: ${MEDGUARD_HMAC_KEY:?Set a lab telemetry key}
     ports:
@@ -15,6 +15,31 @@ services:
       retries: 10
     networks:
       - lab
+  monitor-worker:
+    build: .
+    environment: *lab_environment
+    command: ["flask", "--app", "medguard", "monitor-worker"]
+    volumes:
+      - lab-data:/lab/instance
+    networks:
+      - lab
+    depends_on:
+      medguard:
+        condition: service_healthy
+  mllp-receiver:
+    build: .
+    environment: *lab_environment
+    command: ["flask", "--app", "medguard", "mllp-receiver", "--container-network"]
+    ports:
+      - "127.0.0.1:2575:2575"
+    volumes:
+      - lab-data:/lab/instance
+    networks:
+      - lab
+    depends_on:
+      medguard:
+        condition: service_healthy
+
 networks:
   lab:
     driver: bridge

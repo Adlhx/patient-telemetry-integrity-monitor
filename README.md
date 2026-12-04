@@ -4,7 +4,7 @@ Patient Telemetry Integrity Monitoring and Security Simulation for a Coventry Un
 
 **RESEARCH SIMULATION — SYNTHETIC DATA ONLY — NOT FOR CLINICAL USE**
 
-## Start Phase 1 locally
+## Start locally
 
 From the repository root with Python 3.13:
 
@@ -31,35 +31,61 @@ For an existing database, stop the app and back up the SQLite file before runnin
 
 The default session lasts 30 minutes from sign-in. `MEDGUARD_SESSION_TTL` sets the duration in seconds. Sign-out revokes the server-side session. Authentication and account provisioning events are stored in the audit log. Monitor access tracking and control leases are planned.
 
-## Send a synthetic FHIR R4 reading
+## Run Phase 2 monitors
 
-With the local app running, use another terminal from the repository root:
+For local Flask runs, open a second terminal in the repository, activate the same virtual environment and run:
+
+```sh
+flask --app medguard monitor-worker
+```
+
+Compose starts the worker alongside the app. A worker generates due observations for running monitors and records expired control leases. Each monitor has its own seed, sequence position and interval of 1–300 seconds. The first reading is generated immediately when you start a monitor. While the worker is offline, scheduled generation pauses and resumes from the next due reading when it returns, without generating observations for missed intervals.
+
+The Virtual hospital includes ICU, Emergency Department, General Ward and High Dependency Unit. It preserves the Phase 1 wards and monitors and adds one fictional patient and monitor in each new area. Administrators can add and edit wards, fictional patient identifiers and monitors. A linked ward or patient must be reassigned before it can be deleted. Removing a monitor archives it so historical records remain accessible through the logs.
+
+Open a monitor to view its latest generated and last verified readings, graph, device and transmission states, viewers, controller, and recent actions. Administrators and lab operators can **Take control** from one tab per monitor:
+
+- **Start** generates a sample and begins scheduled generation. **Pause** and **Stop** halt scheduling and retain the current run.
+- **Send once** generates one sample and sends all six values through the same HMAC verification service used by the FHIR receiver. It leaves the scheduled state unchanged. Scheduled readings remain local generated readings.
+- **Reset** stops the monitor and resets its deterministic sequence for a new run. The prior run and the last verified transmission are retained.
+- **Release control** frees the lease. Administrators can **Revoke lease**. A visible monitor tab sends an authenticated heartbeat every 10 seconds. Viewing and control expire after 30 seconds without renewal. Historical page opens never count as active viewing.
+
+Use **Monitor access and sessions** to inspect current sessions and filter historical events by ward, monitor, username, session type and UTC time. The time range applies to historical events. The active-session table reflects the time of the request.
+
+## Send equivalent observations over HL7 and FHIR
+
+For a local installation, start the MLLP listener in another terminal. It listens on loopback and uses the same SQLite database and HMAC key as Flask.
 
 ```sh
 source .venv/bin/activate
-python -m medguard.telemetry --monitor SIM-MON-01 --heart-rate 72
+flask --app medguard mllp-receiver
 ```
 
-The sender prints HTTP 201 after the receiver stores the verified reading. Refresh the overview to see it and select a monitor to see up to 24 verified readings. The transmission log charts totals from stored events. A fresh database has an empty transmission history and no charted readings.
+With Flask on port 8000, send the same generated values using both protocols:
 
-The receiver authenticates the device identifier, message ID, timestamp, sequence and observation using HMAC-SHA256. A rejected submission is recorded without replacing the last verified reading. The receiver checks a two-minute freshness window around its clock. Use the sender and receiver on the same lab host or keep their clocks aligned.
+```sh
+python -m medguard.mllp --monitor SIM-MON-04 --patient SIM-PT-04 --seed 404 --index 0
+python -m medguard.telemetry --panel --monitor SIM-MON-04 --patient SIM-PT-04 --seed 404 --index 0
+```
 
-The request body follows the [FHIR R4 Observation structure](https://hl7.org/fhir/R4/observation.html). The local receiver accepts the lab's synthetic heart-rate format. The signing headers and deterministic encoding are MedGuard conventions, and the fictional devices share the configured lab key.
+The MLLP sender prints a correlated `ACK AA` and the FHIR sender prints HTTP 201. Each send creates a unique message ID. Open **Transmission Monitor** to watch both paths, filter events, and inspect request and response summaries. Verified readings are available in the monitor and from the FHIR retrieval endpoint. The original `python -m medguard.telemetry --monitor SIM-MON-01 --heart-rate 72` command remains supported.
+
+See the [telemetry profiles](docs/telemetry-profiles.md) for segment fields, exact HMAC inputs, replay rules and response codes.
 
 ## Docker Compose
 
-The lab uses a dedicated Docker bridge and publishes its HTTP receiver on host loopback. The database lives in the `lab-data` volume. After filling in `.env`:
+The lab uses a dedicated Docker bridge and publishes HTTP (8000) and MLLP (2575) on host loopback. The database lives in the `lab-data` volume. After filling in `.env`:
 
 ```sh
 docker compose up --build -d --wait
 docker compose exec medguard flask --app medguard setup
 ```
 
-Use the local browser and host sender as shown above.
+Compose starts both receivers and the monitor worker. Use the local browser and host senders as shown above.
 
 ## Verification and project layout
 
-Phase 1 passed 13 automated tests on Python 3.13. A local HTTP smoke check verified first-run setup, sign-in, navigation, audit history and a signed FHIR delivery with HTTP 201. Alembic reported that the migrated database matches the models.
+Phase 3 passed 20 automated tests on Python 3.13. End-to-end tests use real TCP and HTTP on ephemeral loopback ports, compare the six stored values, exercise ACK/HTTP failures, and verify that rejected messages cannot enter the accepted store. The suite needs loopback socket permission.
 
 ```sh
 python -m pytest -q

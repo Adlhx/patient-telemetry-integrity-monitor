@@ -1,17 +1,20 @@
+import json
 from datetime import UTC, datetime
 from time import time
 
-from flask import Blueprint, abort, g, render_template, request
+from flask import Blueprint, abort, g, jsonify, render_template, request, url_for
 from sqlalchemy import func
 from sqlalchemy.orm import joinedload
 
 from .auth import require_account
 from .models import (
-    Account, AuditRecord, IntegrityEvent, Role, SyntheticPatient, Transmission,
+    Account, AuditRecord, GeneratedReading, IntegrityEvent, Role, SyntheticPatient, Transmission,
     VerifiedObservation, VirtualDevice, Ward, db,
 )
 from .navigation import AUDIT, MANAGEMENT, PLANNED, SECURITY, navigation_context
-from .telemetry import OUTCOMES
+from .monitor_views import latest_verified
+from .telemetry import reading_values
+from .transmission import OUTCOMES
 
 views = Blueprint("views", __name__)
 views.app_context_processor(navigation_context)
@@ -37,31 +40,34 @@ def age(value: int) -> str:
 @views.get("/")
 @require_account()
 def overview():
-    monitors = {
-        device: (ward, patient) for device, ward, patient in db.session.execute(
-            db.select(VirtualDevice.code, Ward.name, SyntheticPatient.code)
-            .join_from(VirtualDevice, SyntheticPatient).join_from(SyntheticPatient, Ward).order_by(VirtualDevice.code)
-        )
-    }
-    latest = {}
-    for sender in monitors:
-        latest[sender] = db.session.scalar(
-            db.select(VerifiedObservation).filter_by(sender=sender)
-            .order_by(VerifiedObservation.sequence.desc()).limit(1)
-        )
+    inventory = db.session.execute(
+        db.select(VirtualDevice, Ward.name, SyntheticPatient.code)
+        .join_from(VirtualDevice, SyntheticPatient).join_from(SyntheticPatient, Ward)
+        .where(VirtualDevice.archived.is_(False)).order_by(VirtualDevice.code)
+    ).all()
+    monitors = {device.code: (ward, patient) for device, ward, patient in inventory}
+    latest = {device.code: latest_verified(device) for device, _, _ in inventory}
+    generated = {device.code: db.session.scalar(db.select(GeneratedReading).filter_by(
+        device_code=device.code, run=device.run,
+    ).order_by(GeneratedReading.id.desc()).limit(1)) for device, _, _ in inventory}
     selected = request.args.get("monitor")
     if selected not in monitors:
         selected = next((sender for sender in monitors if latest[sender]), next(iter(monitors), None))
-    readings = list(db.session.scalars(
-        db.select(VerifiedObservation).filter_by(sender=selected)
-        .order_by(VerifiedObservation.sequence.desc()).limit(24)
-    ))
-    return render_template("overview.html", monitors=monitors, latest=latest, selected=selected,
-                           chart_points=[
-                               [datetime.fromtimestamp(row.sent_at, UTC).strftime("%d %b %H:%M:%S"),
-                                row.resource["valueQuantity"]["value"]]
-                               for row in reversed(readings)
-                           ])
+    readings = []
+    if selected:
+        readings = db.session.scalars(
+            db.select(VerifiedObservation).where(
+                VerifiedObservation.sender == selected,
+                VerifiedObservation.resource["subject"]["reference"].as_string() == f"Patient/{monitors[selected][1]}",
+            ).order_by(VerifiedObservation.sequence.desc()).limit(24)
+        ).all()
+    return render_template(
+        "overview.html", monitors=monitors, latest=latest, generated=generated, selected=selected,
+        reading_values=reading_values, chart_points=[
+            [datetime.fromtimestamp(row.sent_at, UTC).strftime("%d %b %H:%M:%S"),
+             reading_values(row.resource)["heart_rate"]] for row in reversed(readings)
+        ],
+    )
 
 
 @views.get("/transmissions")
@@ -69,7 +75,10 @@ def overview():
 def transmissions():
     outcome = request.args.get("outcome", "")
     sender = request.args.get("sender", "").strip().upper()[:32]
+    protocol = request.args.get("protocol", "")
     query = db.select(Transmission)
+    if protocol in {"FHIR", "HL7"}:
+        query = query.filter_by(protocol=protocol)
     if outcome in OUTCOMES:
         query = query.filter_by(outcome=outcome)
     if sender:
@@ -78,34 +87,65 @@ def transmissions():
     counts = dict(db.session.execute(
         db.select(Transmission.outcome, func.count()).group_by(Transmission.outcome)
     ).all())
+    if request.args.get("feed") == "1":
+        return jsonify({
+            "entries": [
+                {"id": entry.id, "href": url_for("views.transmission_detail", entry_id=entry.id),
+                 "received": utc_time(entry.received_at), "protocol": entry.protocol, "sender": entry.sender,
+                 "source": entry.source, "destination": entry.destination,
+                 "duration": duration(entry.processing_us), "status": OUTCOMES[entry.outcome],
+                 "verified": entry.outcome == "verified"} for entry in page.items
+            ],
+            "totals": [sum(counts.values()), counts.get("verified", 0)],
+            "next": url_for("views.transmissions", page=page.next_num, outcome=outcome,
+                            protocol=protocol, sender=sender) if page.has_next else None,
+        })
     return render_template(
         "transmissions.html", page=page, counts=counts, outcomes=OUTCOMES,
-        selected_outcome=outcome, sender=sender,
+        selected_outcome=outcome, sender=sender, protocol=protocol,
     )
+
+
+@views.app_template_filter("duration")
+def duration(microseconds: int | None) -> str:
+    return f"{microseconds / 1000:.3f} ms" if microseconds is not None else "—"
+
+
+@views.get("/transmissions/<int:entry_id>")
+@require_account(*SECURITY)
+def transmission_detail(entry_id: int):
+    entry = db.get_or_404(Transmission, entry_id)
+    accepted = None
+    if entry.message_id and entry.outcome == "verified":
+        accepted = db.session.get(VerifiedObservation, entry.message_id)
+    return render_template("transmission_detail.html", entry=entry, outcome=OUTCOMES[entry.outcome],
+                           resource=json.dumps(accepted.resource, indent=2) if accepted else None)
+
+
+@views.get("/integrations/hl7")
+@require_account()
+def hl7():
+    return render_template("hl7.html")
 
 
 @views.get("/hospital")
 @require_account()
 def hospital():
-    patients = db.session.execute(
-        db.select(Ward.name, SyntheticPatient.code, VirtualDevice.code)
-        .join_from(Ward, SyntheticPatient, isouter=True)
-        .join_from(SyntheticPatient, VirtualDevice, isouter=True)
-        .order_by(Ward.name, SyntheticPatient.code, VirtualDevice.code)
-    ).all()
-    return render_template("records.html", title="Virtual hospital", headings=("Ward", "Patient ID", "Monitor"),
-                           rows=patients, empty="No synthetic wards are registered.")
+    wards = db.session.scalars(db.select(Ward).order_by(Ward.name)).all()
+    patients = db.session.scalars(db.select(SyntheticPatient).order_by(SyntheticPatient.code)).all()
+    devices = db.session.scalars(db.select(VirtualDevice).filter_by(archived=False).order_by(VirtualDevice.code)).all()
+    return render_template("hospital.html", wards=wards, patients=patients, devices=devices)
 
 
 @views.get("/monitors")
 @require_account()
 def monitors():
     devices = db.session.execute(
-        db.select(VirtualDevice.code, SyntheticPatient.code, Ward.name)
-        .join_from(VirtualDevice, SyntheticPatient).join_from(SyntheticPatient, Ward).order_by(VirtualDevice.code)
+        db.select(VirtualDevice, SyntheticPatient.code, Ward.name)
+        .join_from(VirtualDevice, SyntheticPatient).join_from(SyntheticPatient, Ward)
+        .where(VirtualDevice.archived.is_(False)).order_by(VirtualDevice.code)
     ).all()
-    return render_template("records.html", title="Synthetic monitors", headings=("Monitor", "Patient ID", "Ward"),
-                           rows=devices, empty="No synthetic monitors are registered.")
+    return render_template("devices.html", devices=devices)
 
 
 @views.get("/integrations/fhir")
