@@ -5,6 +5,7 @@ from sqlalchemy.engine import make_url
 
 def environment_config() -> dict:
     return {
+        "RESEARCH_MODE": os.environ.get("MEDGUARD_RESEARCH_MODE", "1") == "1",
         "CONTAINER_GATEWAY": os.environ.get("MEDGUARD_CONTAINER_GATEWAY") == "1",
         "MANAGEMENT_ONLY": os.environ.get("MEDGUARD_MANAGEMENT_ONLY") == "1",
         "SECRET_KEY": os.environ.get("MEDGUARD_SESSION_KEY"),

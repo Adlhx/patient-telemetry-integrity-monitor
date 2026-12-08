@@ -12,11 +12,12 @@ from flask import Blueprint, abort, current_app, g, redirect, render_template, r
 from .auth import check_csrf, digest, require_account
 from .fixture_gateway import SCENARIOS
 from .mllp import ACK_CODES, encode_oru, inspect_message
-from .models import LoginSession, SimulationRun, VirtualDevice, db
+from .models import DatasetReplay, LoginSession, SimulationRun, VirtualDevice, db
+from .secondary import current_row, reference, rows_for
 from .navigation import LAB
 from .safeguards import audit, command
 from .simulator import begin_write, synthetic_values
-from .telemetry import ENDPOINT, ingest, panel_request, reading_values
+from .telemetry import CODE_KEYS, ENDPOINT, ingest, panel_request, reading_values, source_from_fhir
 from .transmission import FRESHNESS_SECONDS, Exchange, OUTCOMES, record
 
 tamper = Blueprint("tamper", __name__)
@@ -25,21 +26,37 @@ tamper = Blueprint("tamper", __name__)
 def prepare(device, protocol, scenario, *, seed=None, sample_index=0):
     now, sequence = int(time()), time_ns()
     signals, trusted = [], []
+    replay = db.session.get(DatasetReplay, device.code)
+    if not replay and current_app.config["RESEARCH_MODE"]:
+        raise ValueError("Assign a secondary dataset to this monitor first.")
     for index in range(2 if scenario == "reorder" else 1):
         identifier = str(uuid4())
-        readings = synthetic_values(device.seed if seed is None else seed, sample_index + index)
-        if protocol == "FHIR":
-            headers, resource = panel_request(current_app.config["HMAC_KEY"], device.code, device.patient_code,
-                                              readings, now, sequence + index, identifier)
-            signal = {"headers": headers, "body": json.dumps(resource)}
-        else:
-            payload = encode_oru(current_app.config["HMAC_KEY"], device.code, device.patient_code, readings,
-                                 now, sequence + index, identifier)
-            signal = {"body": payload.decode("ascii")}
-        signals.append(signal)
+        row = None
+        if replay:
+            row = current_row(replay)
+            metric = {"heart-rate": "heart_rate", "spo2": "spo2"}.get(scenario)
+            if (seed is not None or index) or (metric and metric not in row.values):
+                eligible = [item for item in db.session.scalars(rows_for(replay, replay.first_row))
+                            if metric is None or metric in item.values]
+                if not eligible:
+                    raise ValueError("No source row contains the requested reading.")
+                row = eligible[((seed or 0) + index) % len(eligible)]
+        source = reference(row) if row else None
+        readings = row.values if row else synthetic_values(device.seed if seed is None else seed, sample_index + index)
+        signals.append(make_signal(protocol, device, readings, now, sequence + index, identifier, source))
         trusted.append({"device": device.code, "patient": device.patient_code, "values": readings,
-                        "timestamp": now, "sequence": sequence + index, "message_id": identifier})
+                        "timestamp": now, "sequence": sequence + index, "message_id": identifier, "source": source})
     return signals, trusted
+
+
+def make_signal(protocol, device, values, stamp, sequence, identifier, source):
+    key = current_app.config["HMAC_KEY"]
+    if protocol == "FHIR":
+        headers, resource = panel_request(key, device.code, device.patient_code, values, stamp, sequence,
+                                          identifier, source=source)
+        return {"headers": headers, "body": json.dumps(resource)}
+    payload = encode_oru(key, device.code, device.patient_code, values, stamp, sequence, identifier, source=source)
+    return {"body": payload.decode("ascii")}
 
 
 def run_gateway(protocol, scenario, signals):
@@ -81,6 +98,8 @@ def view_signal(protocol, signal, original):
         try:
             resource = json.loads(signal["body"])
             preview["values"] = reading_values(resource)
+            if "extension" in resource:
+                preview["source"] = source_from_fhir(resource)
             preview["patient"] = resource["subject"]["reference"].removeprefix("Patient/")
             preview["device reference"] = resource["device"]["reference"]
         except (ValueError, KeyError, TypeError):
@@ -90,17 +109,14 @@ def view_signal(protocol, signal, original):
         preview = {}
         actual = None
         expected = original["body"].split("\r")[-2].split("|")[-1]
-        if len(rows) == 11:
+        if len(rows) >= 6 and rows[0][0] == "MSH" and rows[-2][0] == "ZMG":
             preview.update({"device": rows[0][2], "patient": rows[1][3].split("^")[0],
-                            "timestamp": rows[9][3], "message_id": rows[9][2], "sequence": rows[9][4]})
-            preview["values"] = {
-                metric: float(row[5]) if "." in row[5] else int(row[5])
-                for metric, row in zip(
-                    ("heart_rate", "spo2", "systolic", "diastolic", "temperature", "respiratory_rate"),
-                    rows[3:9], strict=True,
-                )
-            }
-            actual = rows[9][-1]
+                            "timestamp": rows[-2][3], "message_id": rows[-2][2], "sequence": rows[-2][4]})
+            preview["values"] = {CODE_KEYS[row[3].split("^")[0]]: float(row[5])
+                                 for row in rows[3:-2] if row[0] == "OBX"}
+            if rows[-3][0] == "ZDS":
+                preview["source"] = {"checksum": rows[-3][1], "row": int(rows[-3][2]), "offset": float(rows[-3][3])}
+            actual = rows[-2][-1]
         else:
             preview["payload"] = signal["body"]
             preview["HMAC"] = "Unavailable in malformed payload"
@@ -139,6 +155,9 @@ def run_fixture(run, device):
             destination = ENDPOINT if run.protocol == "FHIR" else "HL7 v2 fixture receiver"
             exchange = Exchange(run.protocol, "Controlled fixture", "Controlled fixture gateway", destination,
                                 perf_counter_ns(), simulation_id=run.id)
+            if original["source"]:
+                from .secondary import verified_source
+                exchange.source_row_id = verified_source(device.code, original["source"], original["values"])
             body = signal["body"].encode("ascii")
             if run.protocol == "FHIR":
                 outcome, code, _, _ = ingest(signal["headers"], body, now, exchange, verification_time=verification_clock)
@@ -179,6 +198,8 @@ def lab():
         device = db.session.get(VirtualDevice, monitor)
         if not device or device.archived:
             abort(404)
+        if current_app.config["RESEARCH_MODE"] and not db.session.get(DatasetReplay, monitor):
+            abort(400)
         run = SimulationRun(operator_id=g.account.id, device_code=monitor, protocol=protocol,
                             scenario=scenario, created_at=int(time()), attempts=[])
         db.session.add(run)
@@ -197,6 +218,8 @@ def lab():
         return redirect(url_for("tamper.result", run_id=run.id), code=303)
 
     devices = db.session.scalars(db.select(VirtualDevice).filter_by(archived=False).order_by(VirtualDevice.code)).all()
+    if current_app.config["RESEARCH_MODE"]:
+        devices = [device for device in devices if db.session.get(DatasetReplay, device.code)]
     recent = db.session.scalars(db.select(SimulationRun).order_by(SimulationRun.id.desc()).limit(12)).all()
     return render_template("tamper.html", devices=devices, scenarios=SCENARIOS, recent=recent, command_id=str(uuid4()))
 

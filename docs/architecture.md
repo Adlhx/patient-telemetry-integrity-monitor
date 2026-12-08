@@ -30,3 +30,7 @@ The integrity engine is shared Python code executed by both receivers. The simul
 - [Network diagram](network.md)
 - [Database relationships](database-er.md)
 - [Data-flow diagram](data-flow.md)
+
+## Published secondary data
+
+The existing Flask management application validates BIDMC uploads and stores the original bytes and normalized observations in the private SQLite volume. The existing monitor workers replay assigned source rows through the same monitor history path. The normal Compose synthetic demo is enabled only with explicit legacy mode. User-triggered secondary delivery uses the shared local protocol listeners and verifiers. See the [dataset methodology](secondary-data.md) and [secondary data flow](data-flow.md#secondary-data-path).

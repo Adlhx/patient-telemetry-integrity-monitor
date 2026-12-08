@@ -56,3 +56,7 @@ Use separate terminals for `flask --app medguard monitor-worker` and `flask --ap
 - [Test plan](test-plan.md)
 - [Recorded test results](test-results.md)
 - [Docker startup ordering](https://docs.docker.com/compose/how-tos/startup-order/)
+
+## Secondary dataset profile
+
+Research mode is enabled by default. After updating, rebuild the images and restart Compose with `docker compose build` then `docker compose up -d --no-build --pull never --wait`. The dashboard applies the additive migration before serving. For host development, apply `flask --app medguard db upgrade`. Upload the original files through [Secondary Dataset Management](secondary-data.md). The checksum manifest is bundled, so import does not require Internet access after the recording has been downloaded. To run the older synthetic demonstration, set `MEDGUARD_RESEARCH_MODE=0` explicitly alongside the existing demo setting.

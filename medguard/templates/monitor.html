@@ -16,6 +16,14 @@
     <div><dt>Device status</dt><dd id="monitor-state">{{ state.state|capitalize }}</dd></div>
     <div><dt>Transmission state</dt><dd id="transmission-state">{{ state.transmission }}</dd></div>
   </dl>
+  <p id="monitor-dataset">
+    {% if state.replay %}PhysioNet Secondary Data Replay · {{ state.replay.recording }} · {{ state.replay.protocol }}
+    {% elif state.research_only %}No dataset assigned{% else %}Existing Legacy Simulator{% endif %}
+  </p>
+  {% if state.replay %}
+    <label>Replay progress <progress id="dataset-progress" max="100" value="{{ state.replay.progress }}"></progress></label>
+    <p id="dataset-position">Source row {{ state.replay.row or '—' }} · {{ state.replay.remaining }} observations remaining</p>
+  {% endif %}
   <p id="monitor-rejection" class="error" role="status" {% if not state.rejection %}hidden{% endif %}>
     {% if state.rejection %}{{ state.rejection }} · {% if state.verified_at is not none %}Last verified {{ state.verified_at|age }}{% else %}No verified observation available{% endif %}{% endif %}
   </p>
@@ -38,9 +46,9 @@
       <button class="quiet" data-command="pause" disabled>Pause</button>
       <button class="quiet" data-command="stop" disabled>Stop</button>
       <button class="primary" data-command="send" disabled>Send once</button>
-      <button class="quiet" data-command="reset" disabled>Reset</button>
-      <label>Interval (seconds) <input id="monitor-interval" type="number" min="1" max="300" value="{{ state.interval }}" required disabled></label>
-      <button class="quiet" data-command="interval" disabled>Set interval</button>
+      <button class="quiet" data-command="reset" disabled>{{ 'Restart playback' if state.replay else 'Reset' }}</button>
+      {% if not state.replay and not state.research_only %}<label>Interval (seconds) <input id="monitor-interval" type="number" min="1" max="300" value="{{ state.interval }}" required disabled></label>
+      <button class="quiet" data-command="interval" disabled>Set interval</button>{% endif %}
     </div>
     {% endif %}
     <p id="monitor-feedback" class="muted" role="status"></p>

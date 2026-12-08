@@ -1,5 +1,7 @@
 x-app: &app
   image: medguard-lab-app:local
+  environment:
+    MEDGUARD_RESEARCH_MODE: ${MEDGUARD_RESEARCH_MODE:-1}
   pull_policy: never
   init: true
   stop_grace_period: 20s
@@ -28,6 +30,7 @@ services:
       context: .
       target: application
     environment:
+      MEDGUARD_RESEARCH_MODE: ${MEDGUARD_RESEARCH_MODE:-1}
       MEDGUARD_SESSION_KEY: ${MEDGUARD_SESSION_KEY:?Set a lab session key}
       MEDGUARD_HMAC_KEY: ${MEDGUARD_HMAC_KEY:?Set a lab telemetry key}
       MEDGUARD_CONTAINER_GATEWAY: "1"
@@ -69,6 +72,7 @@ services:
   telemetry-sender:
     <<: *app
     environment:
+      MEDGUARD_RESEARCH_MODE: ${MEDGUARD_RESEARCH_MODE:-1}
       MEDGUARD_HMAC_KEY: ${MEDGUARD_HMAC_KEY:?Set a lab telemetry key}
       MEDGUARD_CONTAINER_GATEWAY: "1"
       MEDGUARD_DEMO: ${MEDGUARD_DEMO:-0}
@@ -113,6 +117,7 @@ services:
   mllp-receiver:
     <<: *app
     environment: &receiver_environment
+      MEDGUARD_RESEARCH_MODE: ${MEDGUARD_RESEARCH_MODE:-1}
       MEDGUARD_HMAC_KEY: ${MEDGUARD_HMAC_KEY:?Set a lab telemetry key}
     command: ["flask", "--app", "medguard.compose_lab:create_receiver_app", "mllp-receiver", "--container-network"]
     volumes:

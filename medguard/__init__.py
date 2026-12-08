@@ -32,6 +32,7 @@ def create_app(config: dict | None = None) -> Flask:
     from .experiments import experiments
     from .reports import reports
     from .auth import auth
+    from .dataset_views import datasets
     from .quarantine import quarantine
     from .case_views import cases
     from .commands import create_user, setup
@@ -46,6 +47,7 @@ def create_app(config: dict | None = None) -> Flask:
     from .views import views
 
     app.register_blueprint(auth)
+    app.register_blueprint(datasets)
     app.register_blueprint(access)
     app.register_blueprint(analytics)
     app.register_blueprint(experiments)

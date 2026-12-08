@@ -13,7 +13,8 @@ from flask import Blueprint, Response, abort, current_app, g, request, url_for
 from werkzeug.exceptions import RequestEntityTooLarge
 
 from .catalogue import MONITORS
-from .models import VerifiedObservation, VirtualDevice, db
+from .models import DatasetReplay, VerifiedObservation, VirtualDevice, db
+from .secondary import SOURCE_URL, verified_source
 from .simulator import METRICS, begin_write
 from .transmission import Exchange, OUTCOMES, accept, device_key, metadata, record, registered_device
 
@@ -27,7 +28,8 @@ CODES = {
     "temperature": ("8310-5", "Cel"),
     "respiratory_rate": ("9279-1", "/min"),
 }
-CODE_KEYS = {code: key for key, (code, _) in CODES.items()}
+SECONDARY_CODES = {**CODES, "pulse_rate": ("8889-8", "/min")}
+CODE_KEYS = {code: key for key, (code, _) in SECONDARY_CODES.items()}
 PANEL_SYSTEM = "urn:medguard:synthetic-vitals"
 FHIR_RESULTS = {
     "verified": (201, ""), "invalid": (400, "invalid"), "signature": (401, "security"),
@@ -74,6 +76,33 @@ def standard_panel(sender: str, patient: str, values: dict, sent_at: int) -> dic
                                          "display": METRICS[key][0]}]}
         component["valueQuantity"].update({"system": "http://unitsofmeasure.org", "code": unit_code})
     return resource
+
+
+def secondary_panel(sender, patient, values, stamp, source):
+    content = observation(sender, 0, stamp, patient)
+    content.pop("valueQuantity")
+    content["code"] = {"coding": [{"system": PANEL_SYSTEM, "code": "bidmc-numerics"}]}
+    content["component"] = [
+        {"code": {"coding": [{"system": "http://loinc.org", "code": code}]},
+         "valueQuantity": {"value": values[key], "system": "http://unitsofmeasure.org", "code": unit}}
+        for key, (code, unit) in SECONDARY_CODES.items() if key in values
+    ]
+    content["extension"] = [{"url": SOURCE_URL, "extension": [
+        {"url": "checksum", "valueString": source["checksum"]},
+        {"url": "row", "valueInteger": source["row"]},
+        {"url": "offsetSeconds", "valueDecimal": source["offset"]},
+    ]}]
+    return content
+
+
+def source_from_fhir(content):
+    extensions = content["extension"][0]["extension"]
+    return {"checksum": extensions[0]["valueString"], "row": extensions[1]["valueInteger"],
+            "offset": extensions[2]["valueDecimal"]}
+
+
+def permits_legacy(sender):
+    return not current_app.config["RESEARCH_MODE"] and db.session.get(DatasetReplay, sender) is None
 
 
 def reading_values(resource: dict) -> dict:
@@ -162,7 +191,15 @@ def ingest(headers, raw: bytes, now: int, exchange: Exchange, *, verification_ti
             authenticated_sender = sender
             exchange.sent_at = sent_at
             values = reading_values(resource)
-            if "component" in resource:
+            if "extension" in resource:
+                if version != "2":
+                    raise ValueError
+                source = source_from_fhir(resource)
+                exchange.source_row_id = verified_source(sender, source, values)
+                template = secondary_panel(sender, device.patient_code, values, sent_at, source)
+            elif not permits_legacy(sender):
+                raise ValueError
+            elif "component" in resource:
                 if not valid_values(values):
                     raise ValueError
                 template = (standard_panel if version == "2" else panel)(sender, device.patient_code, values, sent_at)
@@ -186,8 +223,9 @@ def ingest(headers, raw: bytes, now: int, exchange: Exchange, *, verification_ti
 
 
 def panel_request(key: str, sender: str, patient: str, values: dict, stamp: int,
-                  sequence: int, message_id: str) -> tuple[dict, dict]:
-    resource = standard_panel(sender, patient, values, stamp)
+                  sequence: int, message_id: str, *, source=None) -> tuple[dict, dict]:
+    resource = (secondary_panel(sender, patient, values, stamp, source) if source
+                else standard_panel(sender, patient, values, stamp))
     return {
         "Content-Type": "application/fhir+json", "X-MedGuard-Version": "2",
         "X-MedGuard-Sender": sender, "X-MedGuard-ID": message_id,
@@ -214,7 +252,7 @@ def receive() -> Response:
     source = f"{request.remote_addr or 'Local client'}{f':{port}' if port else ''}"
     exchange = Exchange("FHIR", f"POST {ENDPOINT}", source, request.host + ENDPOINT, perf_counter_ns(),
                         claimed_sender=request.headers.get("X-MedGuard-Sender"),
-                        simulation_id=fixture.get("run_id"), fixture_attempt=fixture.get("attempt"))
+                        simulation_id=fixture.get("run_id"), fixture_attempt=fixture.get("attempt"), source_row_id=fixture.get("source_row_id"))
     try:
         raw = request.get_data()
     except RequestEntityTooLarge:

@@ -123,7 +123,7 @@ def sender(key):
     stopped = Event()
     signal(SIGTERM, lambda *_: stopped.set())
     last_seen = {code: reading for code, _, _, reading, _ in rows()}
-    demo = os.environ.get("MEDGUARD_DEMO") == "1"
+    demo = os.environ.get("MEDGUARD_DEMO") == "1" and os.environ.get("MEDGUARD_RESEARCH_MODE", "1") == "0"
     while not stopped.is_set():
         try:
             with sender_lock():
@@ -142,7 +142,7 @@ def sender(key):
 
 
 def demo_start():
-    if os.environ.get("MEDGUARD_DEMO") != "1":
+    if os.environ.get("MEDGUARD_DEMO") != "1" or os.environ.get("MEDGUARD_RESEARCH_MODE", "1") != "0":
         return
     with create_app().app_context():
         begin_write()
@@ -179,6 +179,8 @@ def main():
     if args.action == "sender":
         sender(key)
         return 0
+    if os.environ.get("MEDGUARD_RESEARCH_MODE", "1") != "0":
+        parser.error("Legacy demonstration is disabled in secondary-data research mode.")
     with create_receiver_app().app_context(), sender_lock():
         samples = rows()
         if not samples:

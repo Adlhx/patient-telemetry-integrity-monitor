@@ -2,12 +2,12 @@ from datetime import UTC, datetime
 from time import time
 from uuid import uuid4
 
-from flask import Blueprint, abort, jsonify, render_template, request
+from flask import Blueprint, abort, current_app, jsonify, render_template, request
 from sqlalchemy import and_, or_
 
 from .auth import check_csrf, require_account
 from .models import (
-    Account, ControlLease, GeneratedReading, LoginSession, MonitorAccessEvent, SimulationRun, SyntheticPatient,
+    Account, ControlLease, DatasetReplay, GeneratedReading, LoginSession, MonitorAccessEvent, SimulationRun, SyntheticPatient,
     Transmission, VerifiedObservation, VirtualDevice, Ward, db,
 )
 from .monitor_access import (
@@ -15,6 +15,8 @@ from .monitor_access import (
 )
 from .navigation import AUDIT, LAB
 from .safeguards import command, justification
+from .secondary import advance, current_row, replay_details
+from .secondary_delivery import deliver, prepare_delivery
 from .simulator import METRICS, begin_write, generate
 from .telemetry import reading_values, send_panel
 from .transmission import OUTCOMES
@@ -30,10 +32,17 @@ def find_device(code):
 
 
 def latest_verified(device):
-    return db.session.scalar(db.select(VerifiedObservation).where(
+    query = db.select(VerifiedObservation).where(
         VerifiedObservation.sender == device.code,
         VerifiedObservation.resource["subject"]["reference"].as_string() == f"Patient/{device.patient_code}",
-    ).order_by(VerifiedObservation.sequence.desc()).limit(1))
+    )
+    replay = db.session.get(DatasetReplay, device.code)
+    if replay:
+        query = query.where(VerifiedObservation.resource["extension"][0]["extension"][0]["valueString"].as_string()
+                            == replay.dataset.checksum)
+    elif current_app.config["RESEARCH_MODE"]:
+        return None
+    return db.session.scalar(query.order_by(VerifiedObservation.sequence.desc()).limit(1))
 
 
 def latest_transmission(device):
@@ -64,7 +73,8 @@ def activity_rows(query):
 
 
 def snapshot(device, actor, now):
-    samples = current_samples(device, 48)
+    replay = db.session.get(DatasetReplay, device.code)
+    samples = current_samples(device, 48) if replay or not current_app.config["RESEARCH_MODE"] else []
     verified = latest_verified(device)
     lease = live_lease(device.code, now)
     controller = db.session.get(Account, lease.account_id).username if lease else None
@@ -81,6 +91,8 @@ def snapshot(device, actor, now):
         "verified_at": verified.sent_at if verified else None,
         "transmission": OUTCOMES[last_event.outcome] if last_event else "No transmissions",
         "rejection": rejection_notice(last_event),
+        "replay": replay_details(replay) if replay else None,
+        "research_only": current_app.config["RESEARCH_MODE"],
         "viewers": active_viewers(device.code, now), "controller": controller, "owns_control": owns(lease, actor),
         "actions": [(action.replace("_", " ").capitalize(), user, stamp) for action, user, stamp in actions],
         "history": [[item.generated_at, item.values] for item in reversed(samples)],
@@ -99,8 +111,11 @@ def detail(code):
     db.session.commit()
     patient = db.session.get(SyntheticPatient, device.patient_code)
     ward = db.session.get(Ward, patient.ward_code)
+    metrics = {**METRICS, "pulse_rate": ("Pulse rate", "bpm", 0, 0, 1)}
+    if current_app.config["RESEARCH_MODE"] or db.session.get(DatasetReplay, code):
+        metrics = {key: metric for key, metric in metrics.items() if key in {"heart_rate", "spo2", "respiratory_rate", "pulse_rate"}}
     return render_template("monitor.html", device=device, patient=patient, ward=ward, tab_id=tab_id,
-                           state=snapshot(device, actor, now), metrics=METRICS, can_control=actor.role in LAB)
+                           state=snapshot(device, actor, now), metrics=metrics, can_control=actor.role in LAB)
 
 
 @monitors.post("/monitors/<code>/heartbeat")
@@ -144,6 +159,7 @@ def control(code):
             reason = justification()
         except ValueError as error:
             return jsonify(error=str(error)), 400
+    prepared = None
     receipt, repeated = command(actor.login_digest, f"monitor:{code}", {
         "tab": actor.tab_id, "action": action, "interval": request.form.get("interval"), "reason": reason,
     })
@@ -171,7 +187,31 @@ def control(code):
         event(device, actor.account_id, "control", "control_released", now)
     else:
         lease.expires_at = now + CONTROL_SECONDS
-        if action == "start" and device.state != "running":
+        replay = db.session.get(DatasetReplay, code)
+        if replay and action in {"start", "reset", "pause", "stop", "send", "interval"}:
+            if action == "interval":
+                return jsonify(error="Change playback speed in Secondary Dataset Management."), 400
+            if action in {"start", "reset"} and (device.state != "running" or action == "reset"):
+                if device.state == "completed" and action != "reset":
+                    return jsonify(error="Dataset playback completed. Choose Restart playback."), 400
+                if action == "reset":
+                    replay.current_row, replay.replayed = None, 0
+                    device.run += 1
+                    device.sample_index = 0
+                device.state = "running"
+                advance(device, replay, time())
+            elif action in {"pause", "stop"}:
+                device.state, replay.due_at = ("paused" if action == "pause" else "stopped"), None
+            elif action == "send":
+                row = current_row(replay)
+                if row is None:
+                    return jsonify(error="No observations available."), 400
+                prepared = prepare_delivery(device, replay, row)
+            if not prepared:
+                event(device, actor.account_id, "control", action, now)
+        elif current_app.config["RESEARCH_MODE"] and action in {"start", "send"}:
+            return jsonify(error="No dataset assigned."), 400
+        elif action == "start" and device.state != "running":
             device.state = "running"
             generate(device, now)
             device.next_sample_at = now + device.interval_seconds
@@ -202,6 +242,16 @@ def control(code):
 
     db.session.add(receipt)
     db.session.commit()
+    if prepared:
+        from http.client import HTTPException
+        try:
+            outcome = deliver(prepared) or "transport_failure"
+        except (OSError, ValueError, HTTPException):
+            outcome = "transport_failure"
+        event(device, actor.account_id, "control", f"send_{outcome}", int(time()))
+        db.session.commit()
+        if outcome == "transport_failure":
+            return jsonify(error="No response from the local receiver."), 503
     return jsonify(snapshot(device, actor, now))
 
 

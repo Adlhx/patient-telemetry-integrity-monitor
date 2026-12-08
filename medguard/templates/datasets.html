@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Secondary Dataset Management{% endblock %}
+{% block content %}
+<div class="page-header"><h1>Secondary Dataset Management</h1></div>
+<p>Upload one original <code>bidmc_XX_Numerics.csv</code> from <a href="{{ source }}">PhysioNet BIDMC {{ version }}</a>.</p>
+<form class="inventory-form" method="post" action="{{ url_for('datasets.upload') }}" enctype="multipart/form-data" data-dataset-upload>
+  <input name="csrf" type="hidden" value="{{ csrf_token() }}">
+  <label>Dataset type<select name="type"><option value="bidmc">{{ title }} · {{ version }}</option></select></label>
+  <label>Numerical CSV<input name="recording" type="file" accept=".csv,text/csv" required></label>
+  <div><button class="primary">Validate and upload</button></div>
+  <span hidden role="status" data-upload-status><progress aria-label="Upload and validation in progress"></progress> Uploading and validating…</span>
+</form>
+{% if selected %}
+<section class="chart-section">
+  <h2>{{ selected.filename }}</h2>
+  <p>Validation: {{ selected.valid_count }} usable rows · {{ selected.invalid_count }} skipped rows.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Recording preview"><table>
+    <thead><tr><th>Source row</th><th>Time offset (s)</th><th>HR</th><th>PULSE</th><th>RESP</th><th>SpO₂</th></tr></thead>
+    <tbody>{% for row in preview %}<tr><th scope="row">{{ row.row_number }}</th><td>{{ row.offset }}</td>
+      {% for key in ('heart_rate','pulse_rate','respiratory_rate','spo2') %}<td>{{ row.values.get(key, 'Missing') }}</td>{% endfor %}
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  {% if not selected.archived_at %}
+  <form class="inventory-form" method="post" action="{{ url_for('datasets.assign', dataset_id=selected.id) }}">
+    <input name="csrf" type="hidden" value="{{ csrf_token() }}">
+    <label>Observation Data Source<select><option>Uploaded Secondary Dataset</option><option disabled>Existing Legacy Simulator</option></select></label>
+    <label>Recording<input value="{{ selected.filename }}" readonly></label>
+    <label>Virtual monitor and ward<select name="monitor" required>{% for device, ward in monitors %}<option value="{{ device.code }}">{{ device.code }} · {{ ward }}</option>{% endfor %}</select></label>
+    <label>Starting source row<input name="row" type="number" min="1" value="1" required></label>
+    <label>Minimum source offset (optional, seconds)<input name="offset" type="number" min="0" step="any"></label>
+    <label>Playback speed<select name="speed">{% for speed in (0.25, 0.5, 1, 2, 4) %}<option {% if speed == 1 %}selected{% endif %}>{{ speed }}</option>{% endfor %}</select></label>
+    <label>Send once protocol<select name="protocol"><option value="FHIR">FHIR R4</option><option value="HL7">HL7 v2 / MLLP</option></select></label>
+    <label><span><input type="checkbox" name="loop" value="yes"> Loop playback</span></label>
+    <div><button class="primary">Assign recording</button></div>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% if not research_mode %}
+<form class="inventory-form" method="post" action="{{ url_for('datasets.legacy') }}">
+  <input name="csrf" type="hidden" value="{{ csrf_token() }}">
+  <label>Monitor<select name="monitor">{% for device, ward in monitors %}<option value="{{ device.code }}">{{ device.code }} · {{ ward }}</option>{% endfor %}</select></label>
+  <div><button class="quiet">Select Existing Legacy Simulator</button></div>
+</form>
+{% endif %}
+<section class="chart-section">
+  <h2>Import history</h2>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Dataset import history"><table>
+    <thead><tr><th>ID</th><th>Name</th><th>Publisher</th><th>Version</th><th>Source</th><th>Original filename</th><th>Size</th><th>SHA-256</th><th>Imported UTC</th><th>Rows</th><th>Valid</th><th>Invalid</th><th>Assigned monitor</th><th>Status</th><th>Actions</th></tr></thead>
+    <tbody>{% for item in datasets %}<tr>
+      <th scope="row"><a href="{{ url_for('datasets.index', dataset=item.id) }}">#{{ item.id }}</a></th>
+      <td>{{ title }}</td><td>PhysioNet</td><td>{{ version }}</td><td><a href="{{ source }}">Source</a></td>
+      <td><a href="{{ url_for('datasets.index', dataset=item.id) }}">{{ item.filename }}</a></td><td>{{ item.size }} bytes</td>
+      <td><code>{{ item.checksum }}</code></td><td>{{ item.uploaded_at|utc_time }}</td>
+      <td>{{ item.row_count }}</td><td>{{ item.valid_count }}</td><td>{{ item.invalid_count }}</td>
+      <td>{% for code in assignments.get(item.id, []) %}<a href="{{ url_for('monitors.detail', code=code) }}">{{ code }}</a> {% else %}Unassigned{% endfor %}</td>
+      <td>{{ 'Archived' if item.archived_at else 'Validated' }}</td>
+      <td>{% if g.account.role == 'administrator' and not item.archived_at %}<details><summary>Remove</summary>
+        <form method="post" action="{{ url_for('datasets.remove', dataset_id=item.id) }}">
+        <input name="csrf" type="hidden" value="{{ csrf_token() }}">
+        <label><input name="confirm" type="checkbox" value="yes" required> Confirm removal</label>
+        <button class="quiet">Archive recording</button></form></details>{% endif %}</td>
+    </tr>{% else %}<tr><td colspan="15">No recordings uploaded.</td></tr>{% endfor %}</tbody>
+  </table></div>
+</section>
+{% if rejected %}
+<section class="chart-section"><h2>Recent validation failures</h2>
+<ul class="audit-list">{% for event in rejected %}<li>{{ event.occurred_at|utc_time }} UTC · {{ event.details.reason }}</li>{% endfor %}</ul>
+</section>
+{% endif %}
+{% endblock %}

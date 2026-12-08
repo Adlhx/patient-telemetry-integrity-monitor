@@ -2,16 +2,17 @@ import json
 from datetime import UTC, datetime
 from time import time
 
-from flask import Blueprint, abort, g, jsonify, render_template, request, url_for
+from flask import Blueprint, current_app, abort, g, jsonify, render_template, request, url_for
 from sqlalchemy import func
 from sqlalchemy.orm import joinedload
 
 from .auth import require_account
 from .models import (
-    Account, AuditRecord, GeneratedReading, IntegrityEvent, Role, SecurityEvent, SyntheticPatient, Transmission,
+    Account, AuditRecord, DatasetObservation, DatasetReplay, GeneratedReading, InvestigationCase, SecondaryDataset, IntegrityEvent, Role, SecurityEvent, SyntheticPatient, Transmission,
     VerifiedObservation, VirtualDevice, Ward, db,
 )
 from .navigation import AUDIT, MANAGEMENT, PLANNED, SECURITY, navigation_context
+from .secondary import replay_details
 from .monitor_views import latest_transmission, latest_verified, rejection_notice
 from .telemetry import reading_values
 from .transmission import OUTCOMES
@@ -48,25 +49,42 @@ def overview():
     monitors = {device.code: (ward, patient) for device, ward, patient in inventory}
     latest = {device.code: latest_verified(device) for device, _, _ in inventory}
     rejected = {device.code: rejection_notice(latest_transmission(device)) for device, _, _ in inventory}
+    replay = {item.device_code: replay_details(item) for item in db.session.scalars(db.select(DatasetReplay))}
     generated = {device.code: db.session.scalar(db.select(GeneratedReading).filter_by(
         device_code=device.code, run=device.run,
-    ).order_by(GeneratedReading.id.desc()).limit(1)) for device, _, _ in inventory}
+    ).order_by(GeneratedReading.id.desc()).limit(1)) for device, _, _ in inventory if device.code in replay or not current_app.config["RESEARCH_MODE"]}
     selected = request.args.get("monitor")
     if selected not in monitors:
         selected = next((sender for sender in monitors if latest[sender]), next(iter(monitors), None))
     readings = []
-    if selected:
-        readings = db.session.scalars(
-            db.select(VerifiedObservation).where(
-                VerifiedObservation.sender == selected,
-                VerifiedObservation.resource["subject"]["reference"].as_string() == f"Patient/{monitors[selected][1]}",
-            ).order_by(VerifiedObservation.sequence.desc()).limit(24)
-        ).all()
+    if selected and latest[selected]:
+        query = db.select(VerifiedObservation).where(
+            VerifiedObservation.sender == selected,
+            VerifiedObservation.resource["subject"]["reference"].as_string() == f"Patient/{monitors[selected][1]}",
+        )
+        if selected in replay:
+            assignment = db.session.get(DatasetReplay, selected)
+            query = query.where(VerifiedObservation.resource["extension"][0]["extension"][0]["valueString"].as_string()
+                                == assignment.dataset.checksum)
+        readings = db.session.scalars(query.order_by(VerifiedObservation.sequence.desc()).limit(24)).all()
+    counts = dict(db.session.execute(db.select(Transmission.outcome, func.count())
+        .where(Transmission.source_row_id.is_not(None)).group_by(Transmission.outcome)).all())
+    overview_metrics = {
+        "Uploaded datasets": db.session.scalar(db.select(func.count()).select_from(SecondaryDataset).where(SecondaryDataset.archived_at.is_(None))),
+        "Active dataset-backed monitors": sum(device.state == "running" and device.code in replay for device, _, _ in inventory),
+        "Observations replayed": db.session.scalar(db.select(func.count()).select_from(GeneratedReading).where(GeneratedReading.source_row_id.is_not(None))),
+        "Messages transmitted": sum(counts.values()), "Messages verified": counts.get("verified", 0),
+        "Messages rejected": sum(counts.values()) - counts.get("verified", 0),
+        "Security events": db.session.scalar(db.select(func.count()).select_from(SecurityEvent)),
+        "Open investigations": db.session.scalar(db.select(func.count()).select_from(InvestigationCase).where(InvestigationCase.status != "closed")),
+    }
     return render_template(
         "overview.html", monitors=monitors, latest=latest, generated=generated, rejected=rejected, selected=selected,
+        replay=replay, overview_metrics=overview_metrics, research_only=current_app.config["RESEARCH_MODE"],
         reading_values=reading_values, chart_points=[
             [datetime.fromtimestamp(row.sent_at, UTC).strftime("%d %b %H:%M:%S"),
-             reading_values(row.resource)["heart_rate"]] for row in reversed(readings)
+             reading_values(row.resource).get("heart_rate")] for row in reversed(readings)
+            if "heart_rate" in reading_values(row.resource)
         ],
     )
 
@@ -121,7 +139,8 @@ def transmission_detail(entry_id: int):
         accepted = db.session.get(VerifiedObservation, entry.message_id)
     security_event = db.session.scalar(db.select(SecurityEvent).filter_by(transmission_id=entry.id))
     integrity_event = db.session.scalar(db.select(IntegrityEvent).filter_by(transmission_id=entry.id))
-    return render_template("transmission_detail.html", entry=entry, outcome=OUTCOMES[entry.outcome], security_event=security_event,
+    source_row = db.session.get(DatasetObservation, entry.source_row_id) if entry.source_row_id else None
+    return render_template("transmission_detail.html", source_row=source_row, entry=entry, outcome=OUTCOMES[entry.outcome], security_event=security_event,
                            integrity_event=integrity_event,
                            resource=json.dumps(accepted.resource, indent=2) if accepted else None)
 

@@ -66,3 +66,16 @@ erDiagram
 ```
 
 An accepted observation is correlated with a transmission using its message ID. This is a logical relationship, since a replay may create multiple transmission rows with the same ID and an unauthenticated attempt can claim an ID. The accepted store has its own uniqueness checks. `AuditHead` stores the current digest and position. `SecurityEvent` also supports sign-in failures with an audit-record link. The older `Incident`, `InvestigationStep` and `TestRun` tables exist for migration compatibility.
+
+## Secondary data extension
+
+```mermaid
+erDiagram
+  SECONDARY_DATASET ||--o{ DATASET_OBSERVATION : retains
+  SECONDARY_DATASET ||--o{ DATASET_REPLAY : assigned
+  VIRTUAL_DEVICE ||--o| DATASET_REPLAY : replays
+  DATASET_OBSERVATION o|--o{ GENERATED_READING : displayed_as
+  DATASET_OBSERVATION o|--o{ TRANSMISSION : sourced_from
+```
+
+The additive migration preserves all existing tables. A recording stores private original bytes and checksum. Its rows store offsets and present values. The per-monitor replay row stores current settings and cursor. Earlier replay activity remains available through monitor history, transmission records and the audit log.

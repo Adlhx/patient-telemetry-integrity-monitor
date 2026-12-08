@@ -43,6 +43,7 @@ GROUPS = {
         "audit": Page("Audit log", "views.audit", AUDIT),
     },
     "Research": {
+        "datasets": Page("Secondary Dataset Management", "datasets.index", LAB),
         "tamper": Page("Tamper simulation lab", "tamper.lab", LAB),
         "scenarios": Page("Automated test scenarios", "experiments.index", SECURITY),
         "analytics": Page("Results and analytics", "analytics.index", SECURITY),

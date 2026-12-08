@@ -17,7 +17,8 @@ from flask.cli import with_appcontext
 
 from .models import db
 from .simulator import begin_write, mark_service, synthetic_values
-from .telemetry import CODES, standard_panel, valid_values
+from .telemetry import CODE_KEYS, CODES, SECONDARY_CODES, permits_legacy, secondary_panel, standard_panel, valid_values
+from .secondary import verified_source
 from .transmission import Exchange, OUTCOMES, accept, device_key, metadata, record, registered_device
 
 START = b"\x0b"
@@ -72,15 +73,20 @@ def message_header(sender: str, destination: str, stamp: int, kind: str, wire_id
                      dtm(stamp), "", kind, wire_id, "T", "2.5.1"))
 
 
-def unsigned_oru(sender: str, patient: str, values: dict, stamp: int, sequence: int, message_id: str) -> bytes:
+def unsigned_oru(sender: str, patient: str, values: dict, stamp: int, sequence: int, message_id: str, *, source=None) -> bytes:
     wire_id = control_id(message_id)
     segments = [
         message_header(sender, "MEDGUARD-RX", stamp, "ORU^R01^ORU_R01", wire_id),
         f"PID|1||{patient}^^^MEDGUARD^PI||SYNTHETIC",
         f"OBR|1||{wire_id}^MEDGUARD|MG-VITALS^Synthetic vital signs^L|||{dtm(stamp)}",
     ]
-    for index, (key, (code, unit)) in enumerate(CODES.items(), 1):
+    codes = SECONDARY_CODES if source else CODES
+    for index, key in enumerate((key for key in codes if key in values), 1):
+        code, unit = codes[key]
         segments.append(f"OBX|{index}|NM|{code}^^LN||{values[key]}|{unit}^^UCUM|||||F")
+    if source:
+        segments[2] = segments[2].replace("MG-VITALS^Synthetic vital signs", "MG-BIDMC^Secondary BIDMC numerics")
+        segments.append(f"ZDS|{source['checksum']}|{source['row']}|{source['offset']}")
     segments.append(f"ZMG|1|{message_id}|{stamp}|{sequence}")
     return "\r".join(segments).encode("ascii")
 
@@ -90,10 +96,10 @@ def mac(master: str, sender: str, unsigned: bytes) -> bytes:
 
 
 def encode_oru(master: str, sender: str, patient: str, values: dict, stamp: int,
-               sequence: int, message_id: str) -> bytes:
-    if not IDENTIFIER.fullmatch(sender) or not IDENTIFIER.fullmatch(patient) or not valid_values(values):
+               sequence: int, message_id: str, *, source=None) -> bytes:
+    if not IDENTIFIER.fullmatch(sender) or not IDENTIFIER.fullmatch(patient) or (source is None and not valid_values(values)):
         raise ValueError("Expected fictional lab identifiers and six synthetic vitals")
-    unsigned = unsigned_oru(sender, patient, values, stamp, sequence, message_id)
+    unsigned = unsigned_oru(sender, patient, values, stamp, sequence, message_id, source=source)
     return unsigned + b"|" + mac(master, sender, unsigned) + b"\r"
 
 
@@ -107,7 +113,7 @@ def inspect_message(payload: bytes, exchange: Exchange, now: int) -> tuple[str, 
             exchange.claimed_sender = header[2]
         if len(header) >= 10 and re.fullmatch(r"[0-9a-f]{20}", header[9]):
             wire_id = header[9]
-        if len(segments) != 11 or not payload.endswith(b"\r") or len(header) != 12:
+        if not 6 <= len(segments) <= 11 or not payload.endswith(b"\r") or len(header) != 12:
             return "invalid", None, wire_id
         unsigned, supplied = payload[:-1].rsplit(b"|", 1)
         name, version, full_id, stamp, counter, _ = segments[-2].split("|")
@@ -123,17 +129,28 @@ def inspect_message(payload: bytes, exchange: Exchange, now: int) -> tuple[str, 
         sender = candidate
         exchange.sent_at = sent_at
         values = {}
-        for key, segment in zip(CODES, segments[3:9], strict=True):
-            quantity = segment.split("|")[5]
-            values[key] = float(quantity) if "." in quantity else int(quantity)
-        if not valid_values(values) or unsigned != unsigned_oru(
-            sender, device.patient_code, values, sent_at, sequence, message_id
-        ):
+        source = None
+        observations = segments[3:-2]
+        if observations and observations[-1].startswith("ZDS|"):
+            _, digest, row, offset = observations.pop().split("|")
+            source = {"checksum": digest, "row": int(row), "offset": float(offset)}
+        for segment in observations:
+            columns = segment.split("|")
+            quantity = columns[5]
+            code = CODE_KEYS[columns[3].split("^")[0]]
+            values[code] = float(quantity) if "." in quantity or "e" in quantity.lower() else int(quantity)
+        if source:
+            exchange.source_row_id = verified_source(sender, source, values)
+            resource = secondary_panel(sender, device.patient_code, values, sent_at, source)
+        elif permits_legacy(sender) and valid_values(values):
+            resource = standard_panel(sender, device.patient_code, values, sent_at)
+        else:
             return "invalid", sender, wire_id
-        resource = standard_panel(sender, device.patient_code, values, sent_at)
+        if unsigned != unsigned_oru(sender, device.patient_code, values, sent_at, sequence, message_id, source=source):
+            return "invalid", sender, wire_id
         outcome, _ = accept(message_id, sender, sent_at, sequence, resource, now)
         return outcome, sender, wire_id
-    except (ValueError, IndexError, OverflowError):
+    except (ValueError, KeyError, IndexError, OverflowError):
         return "invalid", sender, wire_id
 
 
@@ -177,7 +194,7 @@ class Handler(socketserver.BaseRequestHandler):
             fixture = dict(self.server.fixture or {})
             exchange = Exchange("HL7", "ORU^R01 over MLLP", address(self.client_address),
                                 address(self.request.getsockname()), perf_counter_ns(),
-                                simulation_id=fixture.get("run_id"), fixture_attempt=fixture.get("attempt"))
+                                simulation_id=fixture.get("run_id"), fixture_attempt=fixture.get("attempt"), source_row_id=fixture.get("source_row_id"))
             try:
                 payload = receive_frame(self.request)
             except (OSError, ValueError):

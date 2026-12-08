@@ -21,3 +21,18 @@ flowchart LR
 ```
 
 The packet signature detects changes to authenticated content. Field-level differences come from retained trusted and received fixtures. A rejected packet may have an unverified sender claim. The clinical dashboard still reads the last verified value and its age; updating a quarantine annotation cannot populate the accepted store.
+
+## Secondary data path
+
+```mermaid
+flowchart LR
+  publish["Original published BIDMC CSV"] --> upload["Authenticated upload"]
+  upload --> check["Validate schema and published checksum"]
+  check --> source[("Original bytes and source rows")]
+  source --> replay["Monitor playback using source offsets"]
+  replay --> display["Existing monitor and overview"]
+  source --> envelope["New transmission ID, timestamp and HMAC"]
+  envelope --> receiver["Existing HL7 or FHIR receiver"]
+  receiver --> decision["Verify envelope and compare retained source row"]
+  decision --> evidence[("Accepted observations or security and quarantine evidence")]
+```

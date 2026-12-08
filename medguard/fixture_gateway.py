@@ -26,7 +26,11 @@ def delivered(protocol, signal, scenario):
         headers = dict(signal["headers"])
         resource = json.loads(signal["body"])
         if scenario in {"heart-rate", "spo2"}:
-            component = resource["component"][0 if scenario == "heart-rate" else 1]
+            code = "8867-4" if scenario == "heart-rate" else "59408-5"
+            component = next((item for item in resource["component"]
+                              if item["code"]["coding"][0]["code"] == code), None)
+            if component is None:
+                raise ValueError("The selected reading is missing from the source row.")
             quantity = component["valueQuantity"]
             quantity["value"] += 12 if scenario == "heart-rate" else -4
         elif scenario == "device":
@@ -42,9 +46,12 @@ def delivered(protocol, signal, scenario):
         return {"headers": headers, "body": body}
     segments = signal["body"].split("\r")
     if scenario in {"heart-rate", "spo2"}:
-        index = 3 if scenario == "heart-rate" else 4
+        code = "8867-4" if scenario == "heart-rate" else "59408-5"
+        index = next((i for i, segment in enumerate(segments) if f"|NM|{code}^^LN|" in segment), None)
+        if index is None:
+            raise ValueError("The selected reading is missing from the source row.")
         row = segments[index].split("|")
-        row[5] = str(int(row[5]) + (12 if scenario == "heart-rate" else -4))
+        row[5] = str(float(row[5]) + (12 if scenario == "heart-rate" else -4))
         segments[index] = "|".join(row)
     elif scenario == "device":
         row = segments[0].split("|")

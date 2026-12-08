@@ -4,6 +4,12 @@ Patient Telemetry Integrity Monitoring and Security Simulation for a Coventry Un
 
 **RESEARCH SIMULATION — SYNTHETIC DATA ONLY — NOT FOR CLINICAL USE**
 
+## Upload published secondary data
+
+Open **Research → Secondary Dataset Management** at [http://127.0.0.1:8000/datasets](http://127.0.0.1:8000/datasets). Choose a single original PhysioNet `bidmc_XX_Numerics.csv`, validate the upload, open the resulting recording, and assign it to an existing virtual monitor and ward. [Dataset provenance, licence and replay guide](docs/secondary-data.md)
+
+Research mode now defaults to secondary data. To reproduce the earlier synthetic-only demonstration, set `MEDGUARD_RESEARCH_MODE=0` explicitly. Existing data and investigations remain preserved.
+
 ## Start locally
 
 From the repository root with Python 3.13:

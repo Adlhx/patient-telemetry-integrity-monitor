@@ -17,10 +17,11 @@ from .experiments import experiment_attempts, metrics
 from .fixture_gateway import SCENARIOS
 from .investigation import STATES
 from .models import (
-    Account, AuditRecord, CaseActivity, Experiment, InvestigationCase, LoginSession, SecurityEvent, Transmission, db,
+    Account, AuditRecord, CaseActivity, DatasetObservation, Experiment, InvestigationCase, LoginSession, SecurityEvent, Transmission, db,
 )
 from .navigation import AUDIT, SECURITY
 from .security_events import CLASSIFICATIONS
+from .secondary import URL as BIDMC_URL, VERSION as BIDMC_VERSION
 from .transmission import OUTCOMES
 
 reports = Blueprint("reports", __name__)
@@ -30,7 +31,7 @@ DATASETS = {
     "access": "User access records", "verification": "Verification results", "audit": "Audit events",
 }
 RESTRICTED = {"incidents", "cases", "access", "audit"}
-DISCLAIMER = "RESEARCH SIMULATION - SYNTHETIC DATA ONLY - NOT FOR CLINICAL USE"
+DISCLAIMER = "RESEARCH SIMULATION - SYNTHETIC OR PUBLISHED SECONDARY DATA - NOT FOR CLINICAL USE"
 
 
 def utc(value):
@@ -41,10 +42,11 @@ def export_rows(dataset, attempts):
     if dataset == "experiments":
         return (
             ("Experiment", "Iteration", "Scenario", "Protocol", "Monitor", "Expected", "Transport", "Observed",
-             "Message ID", "Response", "Receiver microseconds", "Round-trip microseconds", "Original", "Transmitted", "Received"),
+             "Message ID", "Response", "Receiver microseconds", "Round-trip microseconds", "Original", "Transmitted", "Received", "Published source"),
             [(run.experiment_id, run.iteration, SCENARIOS[run.scenario], run.protocol, run.device_code,
               item["expected"], item["transport"], item["outcome"], item["original"]["message_id"], item["response"],
-              item["verification_us"], item["end_to_end_us"], item["original"], item["transmitted"], item["received"])
+              item["verification_us"], item["end_to_end_us"], item["original"], item["transmitted"], item["received"],
+              BIDMC_URL if item["original"].get("source") else None)
              for run, item in attempts],
         )
     if dataset in {"transmissions", "verification"}:
@@ -53,11 +55,18 @@ def export_rows(dataset, attempts):
                    "Verification", "Receiver microseconds", "Source", "Destination", "Response")
         if dataset == "verification":
             headers = headers[:7]
-        return headers, [
-            (entry.id, utc(entry.received_at), entry.protocol, entry.message_id, entry.sender,
-             OUTCOMES[entry.outcome], entry.processing_us, entry.source, entry.destination, entry.response_summary)[:len(headers)]
-            for entry in entries
-        ]
+        sources = {item.id: item for item in db.session.scalars(db.select(DatasetObservation).where(
+            DatasetObservation.id.in_({entry.source_row_id for entry in entries if entry.source_row_id is not None})
+        ))}
+        results = []
+        for entry in entries:
+            row = sources.get(entry.source_row_id)
+            primary = (entry.id, utc(entry.received_at), entry.protocol, entry.message_id, entry.sender,
+                       OUTCOMES[entry.outcome], entry.processing_us, entry.source, entry.destination, entry.response_summary)
+            results.append(primary[:len(headers)] + (
+                (row.dataset_id, row.row_number, row.offset, BIDMC_VERSION, BIDMC_URL) if row else (None,) * 5
+            ))
+        return headers + ("Dataset ID", "Source row", "Source offset seconds", "Dataset version", "Published source"), results
     if dataset == "incidents":
         return ("Event", "Detected UTC", "Classification", "Device", "Protocol", "Transmission"), [
             (entry.id, utc(entry.detected_at), CLASSIFICATIONS[entry.classification], entry.device_code,
@@ -150,14 +159,14 @@ def make_pdf(dataset, headers, rows, experiment, attempts):
         .where(InvestigationCase.findings.is_not(None)).order_by(InvestigationCase.id.desc()).limit(3)).all()
     sections = [
         ("Report details and project scope", f"Generated {utc(int(datetime.now(UTC).timestamp()))} for {g.account.username}. "
-         f"Dataset: {title}. {len(rows)} detail records. This report evaluates authenticated synthetic telemetry."),
+         f"Dataset: {title}. {len(rows)} detail records. This report evaluates authenticated lab telemetry."),
         ("Virtual lab architecture", "Synthetic monitor and isolated fixture gateway to loopback MLLP or HTTP receiver, "
          "then SQLite verification, clinical view and investigation records."),
         ("Test configuration", f"Experiment #{experiment.id}; monitor {experiment.device_code}; seed {experiment.seed}; "
          f"{experiment.iterations} iterations per scenario and protocol; status {experiment.status}."
          if experiment else "Scope covers stored records across runs. Per-run settings are available in Experiment results."),
         ("Test scenarios and synthetic datasets", ", ".join(SCENARIOS[key] for key in scenario_names) +
-         ". Six seeded synthetic vital values with fictional monitor and patient identifiers."
+         ". Observations use seeded synthetic fixtures or imported BIDMC numerics with fictional monitor and patient identifiers."
          if scenario_names else "No experimental fixtures recorded in scope."),
         ("Expected and observed results",
          f"{counts['transmissions']} socket send attempts; {counts['accepted_legitimate']} legitimate accepted; "
@@ -189,6 +198,12 @@ def make_pdf(dataset, headers, rows, experiment, attempts):
          "against the stored head. A privileged writer could rewrite the chain and the head."),
         ("Synthetic-data and research disclaimer", DISCLAIMER),
     ]
+    secondary = any(attempt["original"].get("source") for _, attempt in attempts)
+    if secondary or (headers[-1] == "Published source" and any(row[-1] for row in rows)):
+        story.append(Paragraph(pdf_text(
+            "Published source: Pimentel, Johnson, Charlton and Clifton (2018), BIDMC PPG and Respiration Dataset "
+            "v1.0.0, PhysioNet, DOI 10.13026/C2208R, Open Data Commons Attribution License v1.0."
+        ), styles["Record"]))
     if dataset == "audit":
         chain = verify_chain()
         story.append(Paragraph(escape(

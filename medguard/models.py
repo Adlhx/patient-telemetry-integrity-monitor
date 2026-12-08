@@ -41,6 +41,7 @@ class Transmission(db.Model):
     response_summary: Mapped[str | None] = mapped_column(db.String(80))
     simulation_id: Mapped[int | None] = mapped_column(db.ForeignKey("simulation_run.id", name="fk_transmission_simulation"), index=True)
     fixture_attempt: Mapped[int | None]
+    source_row_id: Mapped[int | None] = mapped_column(db.ForeignKey("dataset_observation.id", name="fk_transmission_source_row"))
 
 
 class VerifiedObservation(db.Model):
@@ -141,6 +142,7 @@ class GeneratedReading(db.Model):
     run: Mapped[int]
     sample_index: Mapped[int]
     generated_at: Mapped[int]
+    source_row_id: Mapped[int | None] = mapped_column(db.ForeignKey("dataset_observation.id", name="fk_reading_source_row"))
     values: Mapped[dict] = mapped_column(db.JSON)
     __table_args__ = (db.UniqueConstraint("device_code", "run", "sample_index"),)
 
@@ -292,3 +294,39 @@ class QuarantineNote(db.Model):
     actor: Mapped[Account] = relationship()
     text: Mapped[str] = mapped_column(db.Text)
     recorded_at: Mapped[int]
+
+
+class SecondaryDataset(db.Model):
+    id: Mapped[int] = mapped_column(primary_key=True)
+    filename: Mapped[str] = mapped_column(db.String(64))
+    checksum: Mapped[str] = mapped_column(db.String(64), unique=True)
+    size: Mapped[int]
+    raw: Mapped[bytes] = mapped_column(db.LargeBinary)
+    uploaded_at: Mapped[int]
+    uploader_id: Mapped[int] = mapped_column(db.ForeignKey("account.id"))
+    row_count: Mapped[int]
+    valid_count: Mapped[int]
+    invalid_count: Mapped[int]
+    archived_at: Mapped[int | None]
+
+
+class DatasetObservation(db.Model):
+    id: Mapped[int] = mapped_column(primary_key=True)
+    dataset_id: Mapped[int] = mapped_column(db.ForeignKey("secondary_dataset.id"))
+    row_number: Mapped[int]
+    offset: Mapped[float]
+    values: Mapped[dict] = mapped_column(db.JSON)
+    __table_args__ = (db.UniqueConstraint("dataset_id", "row_number"),)
+
+
+class DatasetReplay(db.Model):
+    device_code: Mapped[str] = mapped_column(db.ForeignKey("virtual_device.code"), primary_key=True)
+    dataset_id: Mapped[int] = mapped_column(db.ForeignKey("secondary_dataset.id"))
+    dataset: Mapped[SecondaryDataset] = relationship()
+    speed: Mapped[float]
+    loop: Mapped[bool]
+    protocol: Mapped[str] = mapped_column(db.String(4))
+    first_row: Mapped[int]
+    current_row: Mapped[int | None]
+    due_at: Mapped[float | None]
+    replayed: Mapped[int] = mapped_column(default=0)

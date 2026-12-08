@@ -14,9 +14,10 @@ from werkzeug.serving import make_server
 from .auth import check_csrf, digest, require_account
 from .fixture_gateway import SCENARIOS
 from .mllp import Receiver, exchange_ack, parse_ack
-from .models import Experiment, LoginSession, SimulationRun, Transmission, VirtualDevice, db
+from .models import DatasetReplay, Experiment, LoginSession, SimulationRun, Transmission, VirtualDevice, db
 from .navigation import LAB, SECURITY
 from .safeguards import audit, command
+from .secondary import verified_source
 from .simulator import begin_write
 from .tamper import fixture_result, prepare, run_gateway
 from .telemetry import ENDPOINT
@@ -78,6 +79,8 @@ def deliveries(run, device, sample, ports, fixture):
             continue
         fixture.clear()
         fixture.update(run_id=run.id, attempt=ordinal)
+        if original["source"]:
+            fixture["source_row_id"] = verified_source(device.code, original["source"], original["values"])
         if run.scenario == "delay":
             fixture["verification_time"] = original["timestamp"] + FRESHNESS_SECONDS + 1
             result["simulated_age"] = FRESHNESS_SECONDS + 1
@@ -208,6 +211,8 @@ def index():
         device = db.session.get(VirtualDevice, request.form.get("device", ""))
         if not device or device.archived:
             abort(404)
+        if current_app.config["RESEARCH_MODE"] and not db.session.get(DatasetReplay, device.code):
+            abort(400)
         protocol = [code for code in PROTOCOLS if code in requested_protocols]
         scenarios = [code for code in SCENARIOS if code in requested_scenarios]
         receipt, duplicate = command(token, "experiment", {
@@ -232,6 +237,8 @@ def index():
         return redirect(url_for("experiments.detail", experiment_id=experiment_id), code=303)
     runs = db.session.scalars(db.select(Experiment).order_by(Experiment.id.desc()).limit(30)).all()
     devices = db.session.scalars(db.select(VirtualDevice).filter_by(archived=False).order_by(VirtualDevice.code)).all()
+    if current_app.config["RESEARCH_MODE"]:
+        devices = [device for device in devices if db.session.get(DatasetReplay, device.code)]
     return render_template("experiments.html", runs=runs, devices=devices, protocols=PROTOCOLS, scenarios=SCENARIOS,
                            can_run=g.account.role in LAB, command_id=str(uuid4()))
 

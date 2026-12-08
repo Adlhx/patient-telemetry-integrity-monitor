@@ -106,3 +106,11 @@ if (experimentForm) {
     runStatus.textContent = "";
   });
 }
+
+const datasetForm = document.querySelector("[data-dataset-upload]");
+if (datasetForm) {
+  datasetForm.addEventListener("submit", () => {
+    datasetForm.querySelector("button").disabled = true;
+    datasetForm.querySelector("[data-upload-status]").hidden = false;
+  });
+}

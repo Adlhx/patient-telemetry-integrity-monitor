@@ -6,6 +6,10 @@
   <h1>Telemetry overview</h1>
   <a class="quiet action" href="{{ url_for('views.overview') }}">{{ icon('refresh') }} Refresh</a>
 </div>
+{% if research_only or replay %}
+<h2>PhysioNet Secondary Data Replay</h2>
+<dl class="monitor-meta">{% for name, value in overview_metrics.items() %}<div><dt>{{ name }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>
+{% endif %}
 {{ summary([('Synthetic monitors', monitors|length),
             ('With verified readings', latest.values()|select|list|length),
             ('Awaiting first reading', latest.values()|reject|list|length)], 'Monitor summary') }}
@@ -20,11 +24,12 @@
         <tr>
           <th scope="row"><span class="device">{{ icon('monitor') }} <a href="{{ url_for('monitors.detail', code=sender) }}">{{ sender }}</a></span></th>
           <td>{{ ward }}</td><td class="muted">{{ patient }}</td>
-          {% set sample = generated[sender] %}
-          <td>{% if sample %}{{ sample.values.heart_rate }} <span class="muted">bpm</span>{% else %}<span class="muted">—</span>{% endif %}</td>
-          <td>{% if reading %}<strong class="vital">{{ reading_values(reading.resource).heart_rate }}</strong> <span class="muted">bpm</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+          {% set sample = generated.get(sender) %}
+          <td>{% if sample %}{{ sample.values.get("heart_rate", "Missing") }} <span class="muted">bpm</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td>{% if reading %}<strong class="vital">{{ reading_values(reading.resource).get("heart_rate", "Missing") }}</strong> <span class="muted">bpm</span>{% else %}<span class="muted">—</span>{% endif %}</td>
           <td>{% if reading %}<span data-observed-at="{{ reading.sent_at }}" title="{{ reading.sent_at|utc_time }} UTC">{{ reading.sent_at|age }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
-          <td>{{ badge(rejected[sender], 'rejected') if rejected[sender] else badge('Verified', 'verified') if reading else badge('Awaiting data') }}</td>
+          <td>{{ badge(rejected[sender], 'rejected') if rejected[sender] else badge('Verified', 'verified') if reading else badge('No dataset assigned' if research_only and sender not in replay else 'No observations available') }}
+          {% if sender in replay %}<br><small>{{ replay[sender].recording }} · {{ replay[sender].progress }}%</small>{% endif %}</td>
         </tr>
       {% endfor %}
       </tbody>

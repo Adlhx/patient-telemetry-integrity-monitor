@@ -4,11 +4,12 @@ from threading import Event
 from time import time
 
 import click
+from flask import current_app
 from flask.cli import with_appcontext
 from sqlalchemy import text
 from sqlalchemy.dialects.sqlite import insert
 
-from .models import GeneratedReading, ServicePulse, VirtualDevice, db
+from .models import DatasetReplay, GeneratedReading, ServicePulse, VirtualDevice, db
 
 METRICS = {
     "heart_rate": ("Heart rate", "bpm", 62, 92, 1),
@@ -51,25 +52,35 @@ def mark_service(name: str, stamp: int) -> None:
     ))
 
 
-def tick(now: int, shard: int | None = None) -> int:
+def tick(now: float, shard: int | None = None) -> int:
     from .monitor_access import expire_sessions
+    from .secondary import advance
 
     try:
         begin_write()
-        expire_sessions(now)
-        mark_service("monitor-worker" if shard is None else f"monitor-worker-{shard}", now)
+        stamp = int(now)
+        expire_sessions(stamp)
+        mark_service("monitor-worker" if shard is None else f"monitor-worker-{shard}", stamp)
         if shard is not None:
-            mark_service("monitor-worker", now)
-        due = db.session.scalars(db.select(VirtualDevice).where(
-            VirtualDevice.archived.is_(False), VirtualDevice.state == "running", VirtualDevice.next_sample_at <= now,
+            mark_service("monitor-worker", stamp)
+        due = [] if current_app.config["RESEARCH_MODE"] else db.session.scalars(db.select(VirtualDevice).where(
+            VirtualDevice.archived.is_(False), VirtualDevice.state == "running", VirtualDevice.next_sample_at <= stamp,
+            VirtualDevice.code.not_in(db.select(DatasetReplay.device_code)),
         )).all()
         if shard is not None:
             due = [device for device in due if sum(device.code.encode("ascii")) % 3 == shard]
         for device in due:
-            generate(device, now)
-            device.next_sample_at = now + device.interval_seconds
+            generate(device, stamp)
+            device.next_sample_at = stamp + device.interval_seconds
+        replays = db.session.execute(db.select(DatasetReplay, VirtualDevice).join(VirtualDevice).where(
+            VirtualDevice.archived.is_(False), VirtualDevice.state == "running", DatasetReplay.due_at <= now,
+        )).all()
+        owned = [(replay, device) for replay, device in replays
+                 if shard is None or sum(device.code.encode("ascii")) % 3 == shard]
+        for replay, device in owned:
+            advance(device, replay, now)
         db.session.commit()
-        return len(due)
+        return len(due) + len(owned)
     except Exception:
         db.session.rollback()
         raise
@@ -84,8 +95,8 @@ def monitor_worker(once: bool, shard: int | None) -> None:
     stopped = Event()
     signal(SIGTERM, lambda *_: stopped.set())
     while not stopped.is_set():
-        count = tick(int(time()), shard)
+        count = tick(time(), shard)
         if once:
             click.echo(f"Generated {count} reading(s).")
             return
-        stopped.wait(1)
+        stopped.wait(0.25 if current_app.config["RESEARCH_MODE"] else 1)

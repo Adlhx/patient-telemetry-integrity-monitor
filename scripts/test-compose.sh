@@ -7,6 +7,7 @@ export MEDGUARD_SESSION_KEY="$(python3 -c 'import secrets; print(secrets.token_u
 export MEDGUARD_HMAC_KEY="$(python3 -c 'import secrets; print(secrets.token_urlsafe(48))')"
 export MEDGUARD_DASHBOARD_PORT="${MEDGUARD_TEST_PORT:-18088}"
 export MEDGUARD_DEMO=1
+export MEDGUARD_RESEARCH_MODE=0
 export MEDGUARD_TEST_PASSWORD="$(python3 -c 'import secrets; print(secrets.token_urlsafe(24))')"
 compose=(docker compose -p "$project")
 cleanup() {
