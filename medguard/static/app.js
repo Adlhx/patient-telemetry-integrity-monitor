@@ -3,7 +3,6 @@ const menu = document.getElementById("menu");
 if (menu) {
   const sidebar = document.getElementById("sidebar");
   const mobile = matchMedia("(max-width: 760px)");
-  const research = document.querySelector(".research");
 
   document.documentElement.classList.add("js");
 
@@ -11,7 +10,6 @@ if (menu) {
     document.body.classList.toggle("sidebar-closed", !open);
     document.body.classList.toggle("sidebar-open", open);
     menu.setAttribute("aria-expanded", String(open));
-    sidebar.style.top = `${research.getBoundingClientRect().bottom}px`;
   }
 
   function resetNavigation() {
@@ -20,9 +18,6 @@ if (menu) {
 
   resetNavigation();
   mobile.addEventListener("change", resetNavigation);
-  new ResizeObserver(() => {
-    sidebar.style.top = `${research.getBoundingClientRect().bottom}px`;
-  }).observe(research);
   menu.addEventListener("click", () => setNavigation(menu.getAttribute("aria-expanded") !== "true"));
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape" && mobile.matches && menu.getAttribute("aria-expanded") === "true") {

@@ -56,7 +56,7 @@ def test_first_run_setup_and_admin_navigation(tmp_path):
     assert "No verified heart-rate readings" in dashboard
     assert "data-chart=" not in dashboard
     assert 'class="vital"' not in dashboard
-    assert "RESEARCH SIMULATION" in dashboard
+    assert "RESEARCH SIMULATION" not in dashboard
     with app.test_request_context():
         pages = [
             (page, url_for(page.endpoint, **({"slug": slug} if page.endpoint == "views.planned" else {})))

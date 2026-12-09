@@ -6,24 +6,23 @@
 <h2 id="dataset-types">Dataset types by equipment</h2>
 <div class="table-wrap" tabindex="0" role="region" aria-labelledby="dataset-types">
   <table>
-    <thead><tr><th scope="col">Equipment</th><th scope="col">Dataset</th><th scope="col">Recorded data</th><th scope="col">Upload and replay</th></tr></thead>
+    <thead><tr><th scope="col">Equipment</th><th scope="col">Dataset</th><th scope="col">Upload and replay</th></tr></thead>
     <tbody>
-      <tr><th scope="row">Vital-sign monitor</th><td><a href="{{ source }}">{{ title }}</a></td><td>Heart rate, pulse, respiratory rate and SpO₂ numerics</td><td><a href="#bidmc-upload">Available · Upload CSV</a></td></tr>
-      <tr><th scope="row">Fetal ECG monitor</th><td>Abdominal and Direct Fetal ECG</td><td>Abdominal ECG and direct fetal reference waveforms</td><td>Separate importer required</td></tr>
-      <tr><th scope="row">12-lead ECG machine</th><td>12-lead Arrhythmia ECG</td><td>Synchronized ECG leads</td><td>Separate importer required</td></tr>
-      <tr><th scope="row">Smart walker</th><td>Multi-camera Posture and Gait</td><td>Depth-camera and motion-capture streams</td><td>Separate importer required</td></tr>
-      <tr><th scope="row">Electrophysiology system</th><td>ARGO</td><td>Intracardiac electrograms, surface ECG and mapping data</td><td>Separate importer required</td></tr>
+      <tr><th scope="row">Vital-sign monitor</th><td><a href="{{ source }}">{{ title }}</a></td><td><a href="#bidmc-upload">Upload CSV</a></td></tr>
+      <tr><th scope="row">Fetal ECG monitor</th><td>Abdominal and Direct Fetal ECG</td><td>Unavailable</td></tr>
+      <tr><th scope="row">12-lead ECG machine</th><td>12-lead Arrhythmia ECG</td><td>Unavailable</td></tr>
+      <tr><th scope="row">Smart walker</th><td>Multi-camera Posture and Gait</td><td>Unavailable</td></tr>
+      <tr><th scope="row">Electrophysiology system</th><td>ARGO</td><td>Unavailable</td></tr>
     </tbody>
   </table>
 </div>
 </section>
 <section class="chart-section" aria-labelledby="bidmc-upload">
 <h2 id="bidmc-upload">Upload BIDMC vital-sign numerics</h2>
-<p>Upload one original <code>bidmc_XX_Numerics.csv</code> from <a href="{{ source }}">PhysioNet BIDMC {{ version }}</a>.</p>
 <form class="inventory-form" method="post" action="{{ url_for('datasets.upload') }}" enctype="multipart/form-data" data-dataset-upload>
   <input name="csrf" type="hidden" value="{{ csrf_token() }}">
   <input type="hidden" name="type" value="bidmc">
-  <label>Numerical CSV<input name="recording" type="file" accept=".csv,text/csv" required></label>
+  <label>Original BIDMC numerical CSV<input name="recording" type="file" accept=".csv,text/csv" required></label>
   <div><button class="primary">Validate and upload</button></div>
   <span hidden role="status" data-upload-status><progress aria-label="Upload and validation in progress"></progress> Uploading and validating…</span>
 </form>
@@ -44,7 +43,7 @@
     <label>Recording<input value="{{ selected.filename }}" readonly></label>
     <label>Virtual monitor and ward<select name="monitor" required>{% for device, ward in monitors %}<option value="{{ device.code }}">{{ device.code }} · {{ ward }}</option>{% endfor %}</select></label>
     <label>Starting source row<input name="row" type="number" min="1" value="1" required></label>
-    <label><span><input type="checkbox" name="random_start" value="yes"> Pick a random saved row at or after the starting row</span></label>
+    <label><span><input type="checkbox" name="random_start" value="yes"> Randomize starting row</span></label>
     <label>Minimum source offset (optional, seconds)<input name="offset" type="number" min="0" step="any"></label>
     <label>Playback speed<select name="speed">{% for speed in (0.25, 0.5, 1, 2, 4) %}<option {% if speed == 1 %}selected{% endif %}>{{ speed }}</option>{% endfor %}</select></label>
     <label>Send once protocol<select name="protocol"><option value="FHIR">FHIR R4</option><option value="HL7">HL7 v2 / MLLP</option></select></label>
