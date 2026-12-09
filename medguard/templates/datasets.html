@@ -27,6 +27,7 @@
     <label>Recording<input value="{{ selected.filename }}" readonly></label>
     <label>Virtual monitor and ward<select name="monitor" required>{% for device, ward in monitors %}<option value="{{ device.code }}">{{ device.code }} · {{ ward }}</option>{% endfor %}</select></label>
     <label>Starting source row<input name="row" type="number" min="1" value="1" required></label>
+    <label><span><input type="checkbox" name="random_start" value="yes"> Pick a random saved row at or after the starting row</span></label>
     <label>Minimum source offset (optional, seconds)<input name="offset" type="number" min="0" step="any"></label>
     <label>Playback speed<select name="speed">{% for speed in (0.25, 0.5, 1, 2, 4) %}<option {% if speed == 1 %}selected{% endif %}>{{ speed }}</option>{% endfor %}</select></label>
     <label>Send once protocol<select name="protocol"><option value="FHIR">FHIR R4</option><option value="HL7">HL7 v2 / MLLP</option></select></label>

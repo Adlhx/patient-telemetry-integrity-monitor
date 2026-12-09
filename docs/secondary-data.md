@@ -6,10 +6,29 @@ Sign in to the localhost dashboard as an administrator or lab operator. In the l
 
 The importer accepts up to 256 KiB, requires the BIDMC numerical headers and compares the entire upload to the [publisher checksum manifest](https://physionet.org/files/bidmc/1.0.0/SHA256SUMS.txt) bundled with the app. Spreadsheet re-saves, edited or cropped files, archives, waveform files and fixed-attribute files fail verification. The original bytes and their SHA-256 are stored privately in SQLite, outside the static web tree. Duplicate uploads identify the existing recording. Administrators can archive recordings after stopping assigned monitors and releasing their control leases. Archive retains the evidence used by historical observations and investigations.
 
+## Local folder import without Docker
+
+Follow [Start locally](../README.md#start-locally) to install dependencies and set up the local database. Keep original files in separate subfolders such as:
+
+```text
+instance/dataset-inbox/
+  SIM-MON-01/bidmc_01_Numerics.csv
+  SIM-MON-02/bidmc_02_Numerics.csv
+  SIM-MON-03/bidmc_03_Numerics.csv
+```
+
+Create the folders as needed and copy each original CSV unchanged. From the repository root, with the virtual environment active, run:
+
+```sh
+flask --app medguard datasets import-folder instance/dataset-inbox --as-admin admin
+```
+
+Use your local administrator username. This command is for a trusted local shell operator. It validates each file using the same publisher checksums as browser upload. Each recording appears separately in Import history. Folder names help you organise the files, and the monitor assignment is made explicitly in the app. The local Flask installation uses its own SQLite file unless configured otherwise.
+
 ## Assign, replay and transmit
 
 1. Open a validated recording in **Import history**. Review the first ten usable rows. The source row number counts data rows after the header.
-2. Under **Observation Data Source**, choose the virtual monitor and its existing ward. Set the starting row, optional minimum offset, speed, loop option and protocol. Choose **Assign recording**. Assignment preserves fictional monitor and patient identifiers.
+2. Under **Observation Data Source**, choose the virtual monitor and its existing ward. Set the starting row, optional minimum offset, speed, loop option and protocol. Optionally tick **Pick a random saved row** to choose an eligible row once when assigning the recording. The selected row is saved and reused on restart. Playback continues in source order, preserving the values from each row. Choose **Assign recording**. Assignment preserves fictional monitor and patient identifiers.
 3. Open the assigned monitor and choose **Take control → Start**. **Pause** holds the current row. **Start** from pause continues toward the next row. **Restart playback** returns to the configured starting row. A non-looping run ends at **Dataset playback completed**.
 4. Choose **Send once** to transmit the current source row over the configured protocol. This opens a short-lived local receiver using the same HTTP or MLLP implementation as the standing services. Scheduled playback updates the display and history. Network delivery requires **Send once**, the **Tamper simulation lab**, or an experiment.
 5. To run both protocols, stop playback, release control, and assign the same recording again with the other protocol. In the tamper lab and automated experiments, select the protocol directly. A fixture only changes the transmitted copy. View the outcome in **Transmission Monitor** or **Security incidents**, then preserve the trusted evidence in a case or download the experiment report.

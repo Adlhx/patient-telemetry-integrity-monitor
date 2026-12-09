@@ -1,9 +1,13 @@
+from pathlib import Path
+from random import choice
 from time import time
+
+import click
 
 from flask import Blueprint, abort, current_app, flash, g, redirect, render_template, request, url_for
 
 from .auth import check_csrf, require_account
-from .models import AuditRecord, DatasetObservation, DatasetReplay, SecondaryDataset, SyntheticPatient, VirtualDevice, Ward, db
+from .models import Account, AuditRecord, DatasetObservation, DatasetReplay, SecondaryDataset, SyntheticPatient, VirtualDevice, Ward, db
 from .monitor_access import live_lease
 from .navigation import LAB
 from .safeguards import audit
@@ -52,26 +56,62 @@ def upload():
         audit("dataset.upload_rejected", g.account.id, int(time()), reason=str(error))
         db.session.commit()
         return message(str(error), error=True)
+    item, imported = store_recording(file.filename, raw, checksum, count, observations, g.account.id, restore=True)
+    if imported:
+        return message("Validated and imported the original recording.", dataset=item.id)
+    return message("This recording is already stored. No duplicate rows were imported.", dataset=item.id)
+
+
+def store_recording(filename, raw, checksum, count, observations, actor_id, *, restore=False):
     begin_write()
     now = int(time())
     previous = db.session.scalar(db.select(SecondaryDataset).filter_by(checksum=checksum))
     if previous:
-        if previous.archived_at is not None:
+        if restore and previous.archived_at is not None:
             previous.archived_at = None
-            audit("dataset.restored", g.account.id, now, dataset=previous.id)
+            audit("dataset.restored", actor_id, now, dataset=previous.id)
             db.session.commit()
-        return message("This recording is already stored. No duplicate rows were imported.", dataset=previous.id)
-    item = SecondaryDataset(filename=file.filename, checksum=checksum, size=len(raw), raw=raw,
-                            uploaded_at=now, uploader_id=g.account.id, row_count=count,
+        return previous, False
+    item = SecondaryDataset(filename=filename, checksum=checksum, size=len(raw), raw=raw,
+                            uploaded_at=now, uploader_id=actor_id, row_count=count,
                             valid_count=len(observations), invalid_count=count-len(observations))
     db.session.add(item)
     db.session.flush()
     for row in observations:
         row.dataset_id = item.id
     db.session.add_all(observations)
-    audit("dataset.imported", g.account.id, now, dataset=item.id, checksum=checksum)
+    audit("dataset.imported", actor_id, now, dataset=item.id, checksum=checksum)
     db.session.commit()
-    return message("Validated and imported the original recording.", dataset=item.id)
+    return item, True
+
+
+@datasets.cli.command("import-folder")
+@click.argument("folder", type=click.Path(exists=True, file_okay=False, path_type=Path))
+@click.option("--as-admin", required=True, help="Existing administrator username for the audit record.")
+def import_folder(folder, as_admin):
+    account = db.session.scalar(db.select(Account).filter_by(username=as_admin, role="administrator"))
+    if account is None:
+        raise click.ClickException("Specify an existing administrator.")
+    actor_id = account.id
+    files = sorted(path for path in folder.rglob("bidmc_*_Numerics.csv") if path.is_file() and not path.is_symlink())
+    if not files:
+        raise click.ClickException("No original BIDMC numerical CSV files found.")
+    failures = 0
+    for path in files:
+        try:
+            with path.open("rb") as stream:
+                raw = stream.read(MAX_UPLOAD + 1)
+            checksum, count, observations = parse_recording(path.name, raw)
+        except (OSError, ValueError) as error:
+            failures += 1
+            audit("dataset.upload_rejected", actor_id, int(time()), reason=str(error))
+            db.session.commit()
+            click.echo(f"{path.relative_to(folder)}: {error}", err=True)
+            continue
+        item, imported = store_recording(path.name, raw, checksum, count, observations, actor_id)
+        click.echo(f"{path.relative_to(folder)}: recording #{item.id} ({'imported' if imported else 'already stored'})")
+    if failures:
+        raise click.ClickException(f"{failures} file(s) could not be imported.")
 
 
 @datasets.post("/datasets/<int:dataset_id>/assign")
@@ -100,17 +140,21 @@ def assign(dataset_id):
         query = rows_for(replay, first)
         if offset is not None:
             query = query.where(DatasetObservation.offset >= offset)
-        row = db.session.scalar(query.limit(1))
-    if row is None:
+        if request.form.get("random_start") == "yes":
+            eligible = db.session.scalars(query.with_only_columns(DatasetObservation.row_number)).all()
+            row_number = choice(eligible) if eligible else None
+        else:
+            row_number = db.session.scalar(query.with_only_columns(DatasetObservation.row_number).limit(1))
+    if row_number is None:
         return message("No usable observation at or after that starting point.", error=True, dataset=dataset_id)
-    replay.first_row = row.row_number
+    replay.first_row = row_number
     replay.speed, replay.protocol = speed, protocol
     replay.loop = request.form.get("loop") == "yes"
     replay.current_row, replay.due_at, replay.replayed = None, None, 0
     device.state, device.next_sample_at = "stopped", None
     device.run += 1
     device.sample_index = 0
-    audit("dataset.assigned", g.account.id, now, dataset=dataset_id, monitor=device.code, row=row.row_number,
+    audit("dataset.assigned", g.account.id, now, dataset=dataset_id, monitor=device.code, row=row_number,
           speed=speed, protocol=protocol, loop=replay.loop)
     db.session.commit()
     return message(f"Assigned to {device.code}. Open its monitor page and start playback.", dataset=dataset_id)

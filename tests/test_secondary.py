@@ -152,3 +152,27 @@ def test_independent_recordings_loop_and_keep_original_lineage(app):
         assert db.session.get(DatasetReplay, "SIM-MON-01").current_row == 2
         assert db.session.get(DatasetReplay, "SIM-MON-02").current_row is None
         assert db.session.get(SecondaryDataset, 1).raw == RAW
+
+
+def test_local_folder_import_and_random_start(app, tmp_path):
+    with app.app_context():
+        db.session.add(Account(username="admin", role="administrator", password_hash=generate_password_hash(PASSWORD)))
+        db.session.commit()
+    for monitor in ("SIM-MON-01", "SIM-MON-02"):
+        folder = tmp_path / "inbox" / monitor
+        folder.mkdir(parents=True)
+        (folder / NAME).write_bytes(RAW)
+    result = app.test_cli_runner().invoke(
+        args=["datasets", "import-folder", str(tmp_path / "inbox"), "--as-admin", "admin"],
+    )
+    assert result.exit_code == 0, result.output
+    assert "imported" in result.output and "already stored" in result.output
+    client = login(app)
+    response = client.post("/datasets/1/assign", data={
+        "csrf": csrf(client), "monitor": "SIM-MON-01", "speed": "1", "row": "1",
+        "offset": "2", "random_start": "yes", "protocol": "FHIR",
+    })
+    assert response.status_code == 303
+    with app.app_context():
+        assert db.session.get(DatasetReplay, "SIM-MON-01").first_row == 3
+        assert db.session.get(DatasetReplay, "SIM-MON-02") is None
