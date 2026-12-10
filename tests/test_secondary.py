@@ -158,7 +158,7 @@ def test_local_folder_import_and_random_start(app, tmp_path):
     with app.app_context():
         db.session.add(Account(username="admin", role="administrator", password_hash=generate_password_hash(PASSWORD)))
         db.session.commit()
-    for monitor in ("SIM-MON-01", "SIM-MON-02"):
+    for monitor in ("SIM-MON-01", "SIM-MON-02", "SIM-MON-03"):
         folder = tmp_path / "inbox" / monitor
         folder.mkdir(parents=True)
         (folder / NAME).write_bytes(RAW)
@@ -166,7 +166,7 @@ def test_local_folder_import_and_random_start(app, tmp_path):
         args=["datasets", "import-folder", str(tmp_path / "inbox"), "--as-admin", "admin"],
     )
     assert result.exit_code == 0, result.output
-    assert "imported" in result.output and "already stored" in result.output
+    assert "imported" in result.output and result.output.count("already stored") == 2
     client = login(app)
     response = client.post("/datasets/1/assign", data={
         "csrf": csrf(client), "monitor": "SIM-MON-01", "speed": "1", "row": "1",

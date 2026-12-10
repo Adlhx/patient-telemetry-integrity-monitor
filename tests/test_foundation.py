@@ -59,11 +59,11 @@ def test_first_run_setup_and_admin_navigation(tmp_path):
     assert "RESEARCH SIMULATION" not in dashboard
     with app.test_request_context():
         pages = [
-            (page, url_for(page.endpoint, **({"slug": slug} if page.endpoint == "views.planned" else {})))
-            for group in GROUPS.values() for slug, page in group.items()
+            (label, page, url_for(page.endpoint, **({"slug": slug} if page.endpoint == "views.planned" else {})))
+            for label, group in GROUPS.items() for slug, page in group.items()
         ]
-    for page, address in pages:
-        assert address in dashboard
+    for label, page, address in pages:
+        assert (f'href="{address}"' in dashboard) == (label != "Research")
         response = client.get(address)
         assert response.status_code == 200, address
         html = unescape(response.get_data(as_text=True))

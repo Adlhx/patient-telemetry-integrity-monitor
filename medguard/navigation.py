@@ -63,6 +63,8 @@ def navigation_context() -> dict:
     if getattr(g, "account", None) is None:
         return {"navigation": groups}
     for label, pages in GROUPS.items():
+        if label == "Research":
+            continue
         links = []
         for slug, page in pages.items():
             if page.roles and g.account.role not in page.roles:

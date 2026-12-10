@@ -55,11 +55,6 @@ if (monitor) {
   function render() {
     element("monitor-state").textContent = state.state === "completed"
       ? "Dataset playback completed" : state.state[0].toUpperCase() + state.state.slice(1);
-    if (state.replay && element("dataset-progress")) {
-      element("dataset-progress").value = state.replay.progress;
-      element("dataset-position").textContent =
-        `Source row ${state.replay.row ?? "—"} · Offset ${state.replay.offset ?? "—"} s · ${state.replay.remaining} remaining · ${state.replay.speed}×`;
-    }
     element("transmission-state").textContent = state.transmission;
     const rejection = element("monitor-rejection");
     rejection.hidden = !state.rejection;

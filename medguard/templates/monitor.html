@@ -10,20 +10,25 @@
      data-control="{{ url_for('monitors.control', code=device.code) }}"
      data-state="{{ state|tojson|forceescape }}">
   <div class="page-header"><h1>{{ device.code }}</h1><a class="quiet action" href="{{ url_for('views.monitors') }}">All monitors</a></div>
+  <section class="chart-section" aria-labelledby="reading-title">
+    <div class="section-heading"><h2 id="reading-title">Current readings</h2><span>UTC</span></div>
+    <div class="table-wrap" tabindex="0" role="region" aria-labelledby="reading-title">
+      <table>
+        <thead><tr><th scope="col">Vital</th><th scope="col">Current <small id="generated-at"></small></th><th scope="col">Last verified <small id="verified-at"></small></th><th scope="col">Unit</th></tr></thead>
+        <tbody>
+        {% for key, (label, unit, low, high, scale) in metrics.items() %}
+          <tr><th scope="row">{{ label }}</th><td data-generated="{{ key }}">{{ state.generated.get(key, '—') }}</td><td data-verified="{{ key }}">{{ state.verified.get(key, '—') }}</td><td>{{ unit }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
   <dl class="monitor-meta">
     <div><dt>Ward</dt><dd>{{ ward.name }}</dd></div>
     <div><dt>Fictional patient</dt><dd>{{ patient.code }}</dd></div>
     <div><dt>Device status</dt><dd id="monitor-state">{{ state.state|capitalize }}</dd></div>
     <div><dt>Transmission state</dt><dd id="transmission-state">{{ state.transmission }}</dd></div>
   </dl>
-  <p id="monitor-dataset">
-    {% if state.replay %}PhysioNet Secondary Data Replay · {{ state.replay.recording }} · {{ state.replay.protocol }}
-    {% elif state.research_only %}No dataset assigned{% else %}Existing Legacy Simulator{% endif %}
-  </p>
-  {% if state.replay %}
-    <label>Replay progress <progress id="dataset-progress" max="100" value="{{ state.replay.progress }}"></progress></label>
-    <p id="dataset-position">Source row {{ state.replay.row or '—' }} · {{ state.replay.remaining }} observations remaining</p>
-  {% endif %}
   <p id="monitor-rejection" class="error" role="status" {% if not state.rejection %}hidden{% endif %}>
     {% if state.rejection %}{{ state.rejection }} · {% if state.verified_at is not none %}Last verified {{ state.verified_at|age }}{% else %}No verified observation available{% endif %}{% endif %}
   </p>
@@ -53,19 +58,6 @@
     {% endif %}
     <p id="monitor-feedback" class="muted" role="status"></p>
     <noscript>Enable JavaScript to send authenticated heartbeats and operate the monitor controls.</noscript>
-  </section>
-  <section class="chart-section" aria-labelledby="reading-title">
-    <div class="section-heading"><h2 id="reading-title">Vital readings</h2><span>UTC</span></div>
-    <div class="table-wrap" tabindex="0" role="region" aria-labelledby="reading-title">
-      <table>
-        <thead><tr><th scope="col">Vital</th><th scope="col">Latest generated <small id="generated-at"></small></th><th scope="col">Last verified <small id="verified-at"></small></th><th scope="col">Unit</th></tr></thead>
-        <tbody>
-        {% for key, (label, unit, low, high, scale) in metrics.items() %}
-          <tr><th scope="row">{{ label }}</th><td data-generated="{{ key }}">{{ state.generated.get(key, '—') }}</td><td data-verified="{{ key }}">{{ state.verified.get(key, '—') }}</td><td>{{ unit }}</td></tr>
-        {% endfor %}
-        </tbody>
-      </table>
-    </div>
   </section>
   <section class="chart-section" aria-labelledby="history-title">
     <div class="section-heading"><h2 id="history-title">Generated observation history</h2><span>UTC</span></div>

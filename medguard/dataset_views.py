@@ -70,7 +70,7 @@ def store_recording(filename, raw, checksum, count, observations, actor_id, *, r
         if restore and previous.archived_at is not None:
             previous.archived_at = None
             audit("dataset.restored", actor_id, now, dataset=previous.id)
-            db.session.commit()
+        db.session.commit()
         return previous, False
     item = SecondaryDataset(filename=filename, checksum=checksum, size=len(raw), raw=raw,
                             uploaded_at=now, uploader_id=actor_id, row_count=count,
