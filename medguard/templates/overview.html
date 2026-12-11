@@ -6,13 +6,15 @@
   <h1>Telemetry overview</h1>
   <a class="quiet action" href="{{ url_for('views.overview') }}">{{ icon('refresh') }} Refresh</a>
 </div>
-{% if research_only or replay %}
-<h2>PhysioNet Secondary Data Replay</h2>
-<dl class="monitor-meta">{% for name, value in overview_metrics.items() %}<div><dt>{{ name }}</dt><dd>{{ value }}</dd></div>{% endfor %}</dl>
-{% endif %}
 {{ summary([('Synthetic monitors', monitors|length),
             ('With verified readings', latest.values()|select|list|length),
-            ('Awaiting first reading', latest.values()|reject|list|length)], 'Monitor summary') }}
+            ('Awaiting first reading', latest.values()|reject|list|length)], 'Monitor summary', 'overview-summary') }}
+{% if research_only or replay %}
+<section aria-labelledby="dataset-summary">
+  <h2 id="dataset-summary">PhysioNet Secondary Data Replay</h2>
+  {{ summary(overview_metrics.items(), 'Dataset and transmission summary', 'overview-summary overview-datasets') }}
+</section>
+{% endif %}
 <section class="table-section" aria-labelledby="monitor-title">
   <div class="section-heading"><h2 id="monitor-title">Patient monitors</h2><span>FHIR R4</span></div>
   <div class="table-wrap" tabindex="0" role="region" aria-labelledby="monitor-title">

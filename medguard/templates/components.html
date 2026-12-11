@@ -6,8 +6,8 @@
 <div class="metric-card col-4"><span>{{ label }}</span><strong>{{ value }}</strong></div>
 {%- endmacro %}
 
-{% macro summary(items, label) %}
-<div class="summary row g-0" aria-label="{{ label }}">
+{% macro summary(items, label, style="") %}
+<div class="summary row g-0 {{ style }}" aria-label="{{ label }}">
   {% for name, value in items %}{{ metric_card(name, value) }}{% endfor %}
 </div>
 {% endmacro %}

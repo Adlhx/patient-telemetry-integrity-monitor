@@ -118,6 +118,36 @@ input:not([type=hidden]), select { width: 100%; min-height: 39px; border: 1px so
   .action svg { display: none; }
 }
 
+.overview-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+  column-gap: clamp(12px, 2vw, 32px);
+}
+.overview-summary.overview-datasets {
+  margin-top: 14px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+}
+.overview-summary .metric-card,
+.overview-summary .metric-card + .metric-card {
+  width: auto;
+  align-content: start;
+  padding: 18px 0;
+  border-left: 0;
+}
+.overview-summary .metric-card span { font-size: 15px; }
+.overview-summary .metric-card strong {
+  font-size: clamp(36px, 5vw, 64px);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .overview-summary .metric-card strong { animation: summary-enter 420ms ease-out; }
+}
+@keyframes summary-enter {
+  from { opacity: .35; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 .sidebar { overflow-y: auto; }
 .sidebar nav { gap: 12px; }
 .sidebar details summary, .chart-data summary {
