@@ -10,10 +10,7 @@
             ('With verified readings', latest.values()|select|list|length),
             ('Awaiting first reading', latest.values()|reject|list|length)], 'Monitor summary', 'overview-summary') }}
 {% if research_only or replay %}
-<section aria-labelledby="dataset-summary">
-  <h2 id="dataset-summary">PhysioNet Secondary Data Replay</h2>
-  {{ summary(overview_metrics.items(), 'Dataset and transmission summary', 'overview-summary overview-datasets') }}
-</section>
+{{ summary(overview_metrics.items(), 'Dataset and transmission summary', 'overview-summary overview-datasets') }}
 {% endif %}
 <section class="table-section" aria-labelledby="monitor-title">
   <div class="section-heading"><h2 id="monitor-title">Patient monitors</h2><span>FHIR R4</span></div>

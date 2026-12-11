@@ -110,7 +110,9 @@ def test_replay_and_real_authenticated_delivery(app, protocol):
         assert db.session.scalar(db.select(Transmission)).source_row_id is not None
         accepted = db.session.scalar(db.select(VerifiedObservation))
         assert accepted.resource["extension"]
-    assert "PhysioNet Secondary Data Replay" in client.get("/").text
+    dashboard = client.get("/").text
+    assert "PhysioNet Secondary Data Replay" not in dashboard
+    assert "Dataset and transmission summary" in dashboard
 
 
 def test_secondary_tamper_uses_copy_and_legacy_rejected(app):
