@@ -1,0 +1,67 @@
+
+<mxfile host="app.diagrams.net" version="24.7.17">
+  <diagram id="medguard-class" name="MedGuard UML Class Diagram">
+    <mxGraphModel dx="1450" dy="950" grid="1" gridSize="10" guides="1" connect="1" arrows="1" page="1" pageScale="1" pageWidth="1750" pageHeight="1250">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <mxCell id="heading" value="MedGuard Telemetry - UML Class Diagram" style="text;html=1;align=center;verticalAlign=middle;whiteSpace=wrap;fontSize=25;fontStyle=1;fontColor=#17324D;" vertex="1" parent="1">
+          <mxGeometry x="420" y="20" width="900" height="45" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="role" value="&lt;b&gt;Role&lt;/b&gt;&lt;hr&gt;+ id: Integer&lt;br&gt;+ name: String&lt;br&gt;+ permissions: Set&lt;hr&gt;+ hasPermission(action): Boolean" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E8F1FF;strokeColor=#4B78B8;align=left;verticalAlign=top;spacing=9;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="60" y="105" width="290" height="140" as="geometry"/>
+        </mxCell>
+        <mxCell id="user" value="&lt;b&gt;User&lt;/b&gt;&lt;hr&gt;+ id: Integer&lt;br&gt;+ username: String&lt;br&gt;+ passwordHash: String&lt;br&gt;+ roleId: Integer&lt;hr&gt;+ authenticate(): Boolean&lt;br&gt;+ canAccess(device): Boolean" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E8F1FF;strokeColor=#4B78B8;align=left;verticalAlign=top;spacing=9;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="430" y="105" width="310" height="170" as="geometry"/>
+        </mxCell>
+        <mxCell id="access" value="&lt;b&gt;MonitorAccess&lt;/b&gt;&lt;hr&gt;+ id: Integer&lt;br&gt;+ userId: Integer&lt;br&gt;+ monitorId: Integer&lt;br&gt;+ accessType: String&lt;br&gt;+ lastHeartbeat: DateTime&lt;hr&gt;+ refreshHeartbeat()&lt;br&gt;+ releaseControl()" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#E8F1FF;strokeColor=#4B78B8;align=left;verticalAlign=top;spacing=9;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="820" y="105" width="320" height="180" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="dataset" value="&lt;b&gt;Dataset&lt;/b&gt;&lt;hr&gt;+ id: Integer&lt;br&gt;+ name: String&lt;br&gt;+ version: String&lt;br&gt;+ publisher: String&lt;br&gt;+ sourceUrl: String&lt;br&gt;+ checksum: String&lt;hr&gt;+ validateFile(): Boolean&lt;br&gt;+ importRows()" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#EAF8F2;strokeColor=#338C6E;align=left;verticalAlign=top;spacing=9;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="60" y="400" width="290" height="195" as="geometry"/>
+        </mxCell>
+        <mxCell id="observation" value="&lt;b&gt;DatasetObservation&lt;/b&gt;&lt;hr&gt;+ id: Integer&lt;br&gt;+ datasetId: Integer&lt;br&gt;+ sourceRow: Integer&lt;br&gt;+ timeOffset: Float&lt;br&gt;+ heartRate: Float?&lt;br&gt;+ spO2: Float?&lt;br&gt;+ respiratoryRate: Float?&lt;br&gt;+ pulseRate: Float?" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#EAF8F2;strokeColor=#338C6E;align=left;verticalAlign=top;spacing=9;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="430" y="380" width="310" height="215" as="geometry"/>
+        </mxCell>
+        <mxCell id="monitor" value="&lt;b&gt;VirtualMonitor&lt;/b&gt;&lt;hr&gt;+ id: String&lt;br&gt;+ ward: String&lt;br&gt;+ status: String&lt;br&gt;+ datasetId: Integer&lt;br&gt;+ protocol: String&lt;hr&gt;+ start()&lt;br&gt;+ pause()&lt;br&gt;+ stop()&lt;br&gt;+ sendOnce()" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#EAF8F2;strokeColor=#338C6E;align=left;verticalAlign=top;spacing=9;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="820" y="380" width="320" height="210" as="geometry"/>
+        </mxCell>
+        <mxCell id="replay" value="&lt;b&gt;ReplaySession&lt;/b&gt;&lt;hr&gt;+ id: Integer&lt;br&gt;+ monitorId: String&lt;br&gt;+ recordingId: String&lt;br&gt;+ currentRow: Integer&lt;br&gt;+ state: String&lt;hr&gt;+ advance()&lt;br&gt;+ restart()" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#EAF8F2;strokeColor=#338C6E;align=left;verticalAlign=top;spacing=9;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1230" y="380" width="310" height="185" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="transmission" value="&lt;b&gt;Transmission&lt;/b&gt;&lt;hr&gt;+ id: String&lt;br&gt;+ monitorId: String&lt;br&gt;+ observationId: Integer&lt;br&gt;+ protocol: String&lt;br&gt;+ payload: Bytes&lt;br&gt;+ authenticationTag: String&lt;br&gt;+ sentAt: DateTime&lt;hr&gt;+ encode()&lt;br&gt;+ sign()" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF5E6;strokeColor=#BD8739;align=left;verticalAlign=top;spacing=9;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="820" y="710" width="320" height="240" as="geometry"/>
+        </mxCell>
+        <mxCell id="verification" value="&lt;b&gt;VerificationResult&lt;/b&gt;&lt;hr&gt;+ id: Integer&lt;br&gt;+ transmissionId: String&lt;br&gt;+ hmacValid: Boolean&lt;br&gt;+ replayDetected: Boolean&lt;br&gt;+ accepted: Boolean&lt;br&gt;+ reason: String&lt;br&gt;+ processingMs: Float&lt;hr&gt;+ verifyHmac()&lt;br&gt;+ checkFreshness()" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFF5E6;strokeColor=#BD8739;align=left;verticalAlign=top;spacing=9;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1230" y="700" width="320" height="240" as="geometry"/>
+        </mxCell>
+        <mxCell id="event" value="&lt;b&gt;SecurityEvent&lt;/b&gt;&lt;hr&gt;+ id: Integer&lt;br&gt;+ transmissionId: String&lt;br&gt;+ eventType: String&lt;br&gt;+ detectedAt: DateTime&lt;br&gt;+ description: String&lt;hr&gt;+ createIncident()" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFECEC;strokeColor=#C75A5A;align=left;verticalAlign=top;spacing=9;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="1230" y="1010" width="320" height="165" as="geometry"/>
+        </mxCell>
+        <mxCell id="incident" value="&lt;b&gt;Incident&lt;/b&gt;&lt;hr&gt;+ id: Integer&lt;br&gt;+ assignedUserId: Integer&lt;br&gt;+ status: String&lt;br&gt;+ progress: Integer&lt;br&gt;+ findings: Text&lt;hr&gt;+ assignInvestigator()&lt;br&gt;+ updateStatus()&lt;br&gt;+ closeCase()" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#FFECEC;strokeColor=#C75A5A;align=left;verticalAlign=top;spacing=9;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="820" y="1010" width="320" height="190" as="geometry"/>
+        </mxCell>
+        <mxCell id="audit" value="&lt;b&gt;AuditLog&lt;/b&gt;&lt;hr&gt;+ id: Integer&lt;br&gt;+ userId: Integer?&lt;br&gt;+ action: String&lt;br&gt;+ timestamp: DateTime&lt;br&gt;+ details: Text&lt;hr&gt;+ recordAction()" style="rounded=0;whiteSpace=wrap;html=1;fillColor=#F0EDFF;strokeColor=#8266BA;align=left;verticalAlign=top;spacing=9;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="60" y="805" width="290" height="175" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e1" value="1 role / many users" style="endArrow=open;html=1;rounded=0;strokeColor=#64748B;fontSize=10;" edge="1" parent="1" source="role" target="user"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e2" value="access records" style="endArrow=open;html=1;strokeColor=#64748B;fontSize=10;" edge="1" parent="1" source="user" target="access"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e3" value="contains observations" style="endArrow=diamondThin;endFill=0;html=1;strokeColor=#338C6E;fontSize=10;" edge="1" parent="1" source="observation" target="dataset"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e4" value="assigned dataset" style="endArrow=open;html=1;strokeColor=#338C6E;fontSize=10;" edge="1" parent="1" source="monitor" target="dataset"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e5" value="playback sessions" style="endArrow=open;html=1;strokeColor=#338C6E;fontSize=10;" edge="1" parent="1" source="monitor" target="replay"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e6" value="reads source rows" style="endArrow=open;html=1;strokeColor=#338C6E;fontSize=10;" edge="1" parent="1" source="replay" target="observation"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e7" value="sends observations" style="endArrow=open;html=1;strokeColor=#BD8739;fontSize=10;" edge="1" parent="1" source="monitor" target="transmission"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e8" value="verification result" style="endArrow=open;html=1;strokeColor=#BD8739;fontSize=10;" edge="1" parent="1" source="transmission" target="verification"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e9" value="failure generates" style="endArrow=open;html=1;strokeColor=#C75A5A;fontSize=10;" edge="1" parent="1" source="verification" target="event"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e10" value="investigates" style="endArrow=open;html=1;strokeColor=#C75A5A;fontSize=10;" edge="1" parent="1" source="event" target="incident"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e11" value="user activities" style="endArrow=open;html=1;strokeColor=#8266BA;fontSize=10;" edge="1" parent="1" source="user" target="audit"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="e12" value="monitor activity" style="endArrow=open;html=1;strokeColor=#64748B;fontSize=10;" edge="1" parent="1" source="access" target="monitor"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

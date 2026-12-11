@@ -1,0 +1,100 @@
+
+<mxfile host="app.diagrams.net" version="24.7.17">
+  <diagram id="medguard-usecase" name="MedGuard UML Use Case Diagram">
+    <mxGraphModel dx="1500" dy="950" grid="1" gridSize="10" guides="1" connect="1" arrows="1" page="1" pageScale="1" pageWidth="1680" pageHeight="1160">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <mxCell id="heading" value="MedGuard Telemetry - UML Use Case Diagram" style="text;html=1;align=center;fontSize=25;fontStyle=1;fontColor=#17324D;" vertex="1" parent="1">
+          <mxGeometry x="380" y="20" width="950" height="50" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="boundary" value="MedGuard Telemetry Application" style="swimlane;html=1;startSize=45;horizontal=1;fillColor=#F8FAFC;swimlaneFillColor=#FFFFFF;strokeColor=#64748B;fontColor=#17324D;fontStyle=1;fontSize=17;rounded=1;" vertex="1" parent="1">
+          <mxGeometry x="330" y="105" width="1010" height="980" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="admin" value="Administrator" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="95" y="180" width="80" height="110" as="geometry"/>
+        </mxCell>
+        <mxCell id="operator" value="Lab Operator" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="95" y="475" width="80" height="110" as="geometry"/>
+        </mxCell>
+        <mxCell id="viewer" value="Clinical Viewer" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;fillColor=#DBEAFE;strokeColor=#2563EB;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="95" y="785" width="80" height="110" as="geometry"/>
+        </mxCell>
+        <mxCell id="analyst" value="Security Analyst / Investigator" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;fillColor=#EDE9FE;strokeColor=#7C3AED;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="1465" y="370" width="80" height="110" as="geometry"/>
+        </mxCell>
+        <mxCell id="auditor" value="Read-Only Auditor" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;fillColor=#EDE9FE;strokeColor=#7C3AED;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="1465" y="795" width="80" height="110" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="uc1" value="Sign In" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E8F1FF;strokeColor=#4B78B8;fontSize=12;" vertex="1" parent="boundary">
+          <mxGeometry x="340" y="65" width="250" height="62" as="geometry"/>
+        </mxCell>
+        <mxCell id="uc2" value="Manage Users and Roles" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E8F1FF;strokeColor=#4B78B8;fontSize=12;" vertex="1" parent="boundary">
+          <mxGeometry x="70" y="160" width="255" height="68" as="geometry"/>
+        </mxCell>
+        <mxCell id="uc3" value="Upload and Validate Dataset" style="ellipse;whiteSpace=wrap;html=1;fillColor=#EAF8F2;strokeColor=#338C6E;fontSize=12;" vertex="1" parent="boundary">
+          <mxGeometry x="370" y="160" width="270" height="68" as="geometry"/>
+        </mxCell>
+        <mxCell id="uc4" value="Assign Dataset to Monitor" style="ellipse;whiteSpace=wrap;html=1;fillColor=#EAF8F2;strokeColor=#338C6E;fontSize=12;" vertex="1" parent="boundary">
+          <mxGeometry x="70" y="270" width="255" height="68" as="geometry"/>
+        </mxCell>
+        <mxCell id="uc5" value="Manage Virtual Devices" style="ellipse;whiteSpace=wrap;html=1;fillColor=#EAF8F2;strokeColor=#338C6E;fontSize=12;" vertex="1" parent="boundary">
+          <mxGeometry x="370" y="270" width="270" height="68" as="geometry"/>
+        </mxCell>
+        <mxCell id="uc6" value="Start / Pause / Stop Replay" style="ellipse;whiteSpace=wrap;html=1;fillColor=#EAF8F2;strokeColor=#338C6E;fontSize=12;" vertex="1" parent="boundary">
+          <mxGeometry x="70" y="385" width="255" height="68" as="geometry"/>
+        </mxCell>
+        <mxCell id="uc7" value="Send HL7 or FHIR Message" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFF5E6;strokeColor=#BD8739;fontSize=12;" vertex="1" parent="boundary">
+          <mxGeometry x="370" y="385" width="270" height="68" as="geometry"/>
+        </mxCell>
+        <mxCell id="uc8" value="Run Controlled Tamper Test" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFF5E6;strokeColor=#BD8739;fontSize=12;" vertex="1" parent="boundary">
+          <mxGeometry x="70" y="510" width="255" height="68" as="geometry"/>
+        </mxCell>
+        <mxCell id="uc9" value="Verify Message Integrity" style="ellipse;whiteSpace=wrap;html=1;fillColor=#CCFBF1;strokeColor=#0F766E;fontSize=12;" vertex="1" parent="boundary">
+          <mxGeometry x="370" y="510" width="270" height="68" as="geometry"/>
+        </mxCell>
+        <mxCell id="uc10" value="View Verified Observations" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E8F1FF;strokeColor=#4B78B8;fontSize=12;" vertex="1" parent="boundary">
+          <mxGeometry x="70" y="630" width="255" height="68" as="geometry"/>
+        </mxCell>
+        <mxCell id="uc11" value="View Device Network" style="ellipse;whiteSpace=wrap;html=1;fillColor=#E8F1FF;strokeColor=#4B78B8;fontSize=12;" vertex="1" parent="boundary">
+          <mxGeometry x="370" y="630" width="270" height="68" as="geometry"/>
+        </mxCell>
+        <mxCell id="uc12" value="Review Security Events and Quarantine" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFECEC;strokeColor=#C75A5A;fontSize=12;" vertex="1" parent="boundary">
+          <mxGeometry x="70" y="750" width="255" height="75" as="geometry"/>
+        </mxCell>
+        <mxCell id="uc13" value="Investigate and Update Incident" style="ellipse;whiteSpace=wrap;html=1;fillColor=#FFECEC;strokeColor=#C75A5A;fontSize=12;" vertex="1" parent="boundary">
+          <mxGeometry x="370" y="750" width="270" height="75" as="geometry"/>
+        </mxCell>
+        <mxCell id="uc14" value="View Audit Logs and Export Reports" style="ellipse;whiteSpace=wrap;html=1;fillColor=#EDE9FE;strokeColor=#8266BA;fontSize=12;" vertex="1" parent="boundary">
+          <mxGeometry x="345" y="860" width="310" height="65" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="u1" style="endArrow=none;html=1;strokeColor=#64748B;" edge="1" parent="1" source="admin" target="uc2"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="u2" style="endArrow=none;html=1;strokeColor=#64748B;" edge="1" parent="1" source="admin" target="uc3"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="u3" style="endArrow=none;html=1;strokeColor=#64748B;" edge="1" parent="1" source="admin" target="uc5"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+        <mxCell id="u4" style="endArrow=none;html=1;strokeColor=#64748B;" edge="1" parent="1" source="operator" target="uc4"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="u5" style="endArrow=none;html=1;strokeColor=#64748B;" edge="1" parent="1" source="operator" target="uc6"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="u6" style="endArrow=none;html=1;strokeColor=#64748B;" edge="1" parent="1" source="operator" target="uc7"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="u7" style="endArrow=none;html=1;strokeColor=#64748B;" edge="1" parent="1" source="operator" target="uc8"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+        <mxCell id="u8" style="endArrow=none;html=1;strokeColor=#64748B;" edge="1" parent="1" source="viewer" target="uc10"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="u9" style="endArrow=none;html=1;strokeColor=#64748B;" edge="1" parent="1" source="viewer" target="uc11"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+        <mxCell id="u10" style="endArrow=none;html=1;strokeColor=#64748B;" edge="1" parent="1" source="analyst" target="uc12"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="u11" style="endArrow=none;html=1;strokeColor=#64748B;" edge="1" parent="1" source="analyst" target="uc13"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="u12" style="endArrow=none;html=1;strokeColor=#64748B;" edge="1" parent="1" source="analyst" target="uc14"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+        <mxCell id="u13" style="endArrow=none;html=1;strokeColor=#64748B;" edge="1" parent="1" source="auditor" target="uc14"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="u14" style="endArrow=none;html=1;strokeColor=#64748B;" edge="1" parent="1" source="auditor" target="uc12"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="u15" style="endArrow=none;html=1;strokeColor=#64748B;" edge="1" parent="1" source="admin" target="uc1"><mxGeometry relative="1" as="geometry"/></mxCell>
+
+        <mxCell id="u16" value="&amp;lt;&amp;lt;include&amp;gt;&amp;gt;" style="dashed=1;endArrow=open;html=1;strokeColor=#64748B;fontSize=10;" edge="1" parent="1" source="uc7" target="uc9"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

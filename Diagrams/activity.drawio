@@ -1,0 +1,93 @@
+
+<mxfile host="app.diagrams.net" version="24.7.17">
+  <diagram id="medguard-activity" name="MedGuard UML Activity Diagram">
+    <mxGraphModel dx="1200" dy="950" grid="1" gridSize="10" guides="1" connect="1" arrows="1" page="1" pageScale="1" pageWidth="1250" pageHeight="1700">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <mxCell id="title" value="MedGuard Telemetry - Dataset Replay and Security Verification" style="text;html=1;align=center;fontSize=23;fontStyle=1;fontColor=#17324D;" vertex="1" parent="1">
+          <mxGeometry x="150" y="20" width="950" height="50" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="start" value="" style="ellipse;html=1;aspect=fixed;fillColor=#1F2937;strokeColor=#1F2937;" vertex="1" parent="1">
+          <mxGeometry x="606" y="95" width="28" height="28" as="geometry"/>
+        </mxCell>
+        <mxCell id="upload" value="Upload PhysioNet BIDMC CSV" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#3B82F6;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="475" y="155" width="290" height="65" as="geometry"/>
+        </mxCell>
+        <mxCell id="validate" value="Validate CSV schema, file and provenance" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#3B82F6;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="475" y="255" width="290" height="65" as="geometry"/>
+        </mxCell>
+        <mxCell id="validDecision" value="" style="rhombus;html=1;fillColor=#FEF3C7;strokeColor=#D97706;" vertex="1" parent="1">
+          <mxGeometry x="585" y="350" width="70" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="invalid" value="Reject upload and show validation error" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="825" y="350" width="260" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="import" value="Import source observations and preserve row references" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="475" y="465" width="290" height="75" as="geometry"/>
+        </mxCell>
+        <mxCell id="assign" value="Assign recording to virtual monitor" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="475" y="575" width="290" height="65" as="geometry"/>
+        </mxCell>
+        <mxCell id="play" value="Start monitor worker and replay source observations" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="475" y="675" width="290" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="send" value="Select HL7 or FHIR and send current observation" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#3B82F6;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="475" y="785" width="290" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="sign" value="Encode and authenticate message using HMAC-SHA256" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DBEAFE;strokeColor=#3B82F6;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="475" y="895" width="290" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="gateway" value="Controlled gateway forwards or modifies message copy" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FFEDD5;strokeColor=#EA580C;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="475" y="1005" width="290" height="75" as="geometry"/>
+        </mxCell>
+        <mxCell id="delivered" value="" style="rhombus;html=1;fillColor=#FEF3C7;strokeColor=#D97706;" vertex="1" parent="1">
+          <mxGeometry x="585" y="1120" width="70" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="drop" value="Record delivery failure; no receiver verdict" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="825" y="1120" width="260" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="verify" value="Receiver validates message, HMAC, freshness and replay state" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#CCFBF1;strokeColor=#0F766E;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="475" y="1235" width="290" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="authDecision" value="" style="rhombus;html=1;fillColor=#FEF3C7;strokeColor=#D97706;" vertex="1" parent="1">
+          <mxGeometry x="585" y="1350" width="70" height="70" as="geometry"/>
+        </mxCell>
+        <mxCell id="accepted" value="Accept verified observation and update monitoring view" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#DCFCE7;strokeColor=#16A34A;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="245" y="1460" width="300" height="75" as="geometry"/>
+        </mxCell>
+        <mxCell id="rejected" value="Reject and quarantine message; record security event" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#FEE2E2;strokeColor=#DC2626;fontSize=13;" vertex="1" parent="1">
+          <mxGeometry x="715" y="1460" width="310" height="75" as="geometry"/>
+        </mxCell>
+        <mxCell id="endGood" value="" style="ellipse;html=1;aspect=fixed;fillColor=#1F2937;strokeColor=#1F2937;strokeWidth=5;" vertex="1" parent="1">
+          <mxGeometry x="376" y="1590" width="28" height="28" as="geometry"/>
+        </mxCell>
+        <mxCell id="endBad" value="" style="ellipse;html=1;aspect=fixed;fillColor=#1F2937;strokeColor=#1F2937;strokeWidth=5;" vertex="1" parent="1">
+          <mxGeometry x="851" y="1590" width="28" height="28" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="a1" style="endArrow=block;html=1;strokeColor=#64748B;" edge="1" parent="1" source="start" target="upload"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="a2" style="endArrow=block;html=1;strokeColor=#64748B;" edge="1" parent="1" source="upload" target="validate"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="a3" style="endArrow=block;html=1;strokeColor=#64748B;" edge="1" parent="1" source="validate" target="validDecision"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="a4" value="No" style="endArrow=block;html=1;strokeColor=#DC2626;" edge="1" parent="1" source="validDecision" target="invalid"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="a5" value="Yes" style="endArrow=block;html=1;strokeColor=#16A34A;" edge="1" parent="1" source="validDecision" target="import"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="a6" style="endArrow=block;html=1;strokeColor=#64748B;" edge="1" parent="1" source="import" target="assign"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="a7" style="endArrow=block;html=1;strokeColor=#64748B;" edge="1" parent="1" source="assign" target="play"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="a8" style="endArrow=block;html=1;strokeColor=#64748B;" edge="1" parent="1" source="play" target="send"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="a9" style="endArrow=block;html=1;strokeColor=#64748B;" edge="1" parent="1" source="send" target="sign"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="a10" style="endArrow=block;html=1;strokeColor=#64748B;" edge="1" parent="1" source="sign" target="gateway"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="a11" style="endArrow=block;html=1;strokeColor=#64748B;" edge="1" parent="1" source="gateway" target="delivered"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="a12" value="No - dropped" style="endArrow=block;html=1;strokeColor=#DC2626;" edge="1" parent="1" source="delivered" target="drop"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="a13" value="Yes" style="endArrow=block;html=1;strokeColor=#16A34A;" edge="1" parent="1" source="delivered" target="verify"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="a14" style="endArrow=block;html=1;strokeColor=#64748B;" edge="1" parent="1" source="verify" target="authDecision"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="a15" value="All checks pass" style="endArrow=block;html=1;strokeColor=#16A34A;" edge="1" parent="1" source="authDecision" target="accepted"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="a16" value="Any check fails" style="endArrow=block;html=1;strokeColor=#DC2626;" edge="1" parent="1" source="authDecision" target="rejected"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="a17" style="endArrow=block;html=1;strokeColor=#16A34A;" edge="1" parent="1" source="accepted" target="endGood"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="a18" style="endArrow=block;html=1;strokeColor=#DC2626;" edge="1" parent="1" source="rejected" target="endBad"><mxGeometry relative="1" as="geometry"/></mxCell>
+        <mxCell id="a19" style="endArrow=block;html=1;strokeColor=#64748B;" edge="1" parent="1" source="drop" target="endBad"><mxGeometry relative="1" as="geometry"/></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
